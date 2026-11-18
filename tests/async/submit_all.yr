@@ -1,0 +1,33 @@
+use std::io;
+use std::concurrency;
+
+async square (x: i32)-> i32 {
+    await;
+    x * x
+}
+
+async sum (dmut pool: &TaskPool, n: i32)-> i32 {
+    let dmut handles = pool:.submitAll (copy [square (i) for i in 0 .. n]);
+    let mut total = 0;
+    for i in 0us .. handles.len {
+        total += await alias handles[i];
+    }
+
+    total
+}
+
+fn main () {
+    let dmut pool = copy TaskPool (nbThreads-> 4u32);
+    let dmut handles = pool:.submitAll (copy [square (i) for i in 0 .. 5]);
+    for i in 0us .. handles.len {
+        println ("square ", i, " = ", handles[i]:.wait ());
+    }
+
+    let dmut h = pool:.submit (sum (alias pool, 100));
+    println ("sum ", h:.wait ());
+
+    let empty = pool:.submitAll (copy [square (i) for i in 0 .. 0]);
+    println ("empty ", empty.len);
+    pool:.join ();
+    pool:.dispose ();
+}
