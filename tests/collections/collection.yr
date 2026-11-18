@@ -1,0 +1,79 @@
+use std::io;
+use std::collection;
+use std::collection::{slice, map};
+use std::algorithm::sorting;
+
+class Counter {
+    pub let mut n: i32;
+    pub self (n: i32) with n = n {}
+}
+
+fn slices () {
+    let mut a: [mut i32] = [];
+    reserve (ref a, 8us);
+    let ptr = a.ptr;
+    a ~= [1, 2, 4, 5];
+    insert (ref a, 2us, 3);
+    println (a);
+    println (pop (ref a), " ", a);
+    println (removeAt (ref a, 0us), " ", a);
+    println (swapRemove (ref a, 0us), " ", a);
+    clear (ref a);
+    a ~= [7];
+    println (a, " in place: ", a.ptr == ptr);
+    shrink (ref a);
+    println ("capacity: ", a.capacity ());
+
+    let dmut cs = copy [copy Counter (1), copy Counter (2)];
+    let dmut c = removeAt (ref cs, 0us);
+    c.n = 10;
+    println (c.n, " ", cs.len);
+}
+
+fn maps () {
+    let m = copy [3 => "c"s8, 1 => "a"s8, 2 => "b"s8];
+    let mut ks: [mut i32] = [];
+    for k in m.keys () { ks ~= [k]; }
+    let mut vs: [mut [c8]] = [];
+    for v in m.values () { vs ~= [v]; }
+    println (sort (alias ks), " ", sort (alias vs));
+}
+
+fn queues () {
+    let dmut r = copy Ring!{i32} ();
+    for i in 0 .. 3 {
+        r:.push (i);
+        r:.pushFront (-i);
+    }
+
+    println (r:.pop (), " ", r:.popBack (), " ", r.front (), " ", r.back (), " ", r.len);
+
+    let dmut q = copy PriorityQueue!{[c8]} ();
+    for w in ["pear"s8, "apple"s8, "fig"s8] { q:.push (w); }
+    while let Ok (w) = q:.pop () { print (w, " "); }
+    println ();
+}
+
+fn ordered () {
+    let dmut m = copy OrderedMap!{[c8], i32} ();
+    for i, w in ["delta"s8, "alpha"s8, "charlie"s8, "bravo"s8] {
+        m [w] = cast!i32 (i);
+    }
+
+    m:.remove ("charlie");
+    println (m, " ", m ["alpha"], " ", m.floor ("c"), " ", m.ceil ("c"));
+    for k, v in m.range ("b", "e") { print (k, "=", v, " "); }
+    println ();
+
+    let dmut s = copy OrderedSet!{i32} ();
+    for x in [5, 1, 4, 1, 3] { s:.insert (x); }
+    for x in s { print (x, " "); }
+    println (s.len, " ", 4 in s, " ", s.first (), " ", s.last ());
+}
+
+fn main () {
+    slices ();
+    maps ();
+    queues ();
+    ordered ();
+}

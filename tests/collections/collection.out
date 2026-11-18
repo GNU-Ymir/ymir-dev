@@ -1,0 +1,13 @@
+[1, 2, 3, 4, 5]
+Ok(5) [1, 2, 3, 4]
+1 [2, 3, 4]
+2 [4, 3]
+[7] in place: true
+capacity: 1
+10 1
+[1, 2, 3] [a, b, c]
+Ok(-2) Ok(2) Ok(-1) Ok(1) 4
+apple fig pear 
+{alpha => 1, bravo => 3, delta => 0} Ok(1) Ok((bravo, 3)) Ok((delta, 0))
+bravo=3 delta=0 
+1 3 4 5 4 true Ok(1) Ok(5)
