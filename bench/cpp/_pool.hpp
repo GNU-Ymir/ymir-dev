@@ -283,6 +283,12 @@ struct alignas(64) Worker {
         if (queue.size() == 1) filled.store(1, std::memory_order_release);
     }
 
+    void push_all(const std::vector<Task*>& tasks) {
+        std::lock_guard g(lock);
+        for (Task* t : tasks) queue.push_back(t);
+        if (!queue.empty()) filled.store(1, std::memory_order_release);
+    }
+
     Task* next() {
         std::lock_guard g(lock);
         if (queue.empty()) return nullptr;
@@ -414,6 +420,23 @@ public:
         return h;
     }
 
+    // Submits the coroutines at once, the counterpart of TaskPool::submitAll.
+    template <typename T>
+    std::vector<std::shared_ptr<Handle<result_t<T>>>> submit_all(std::vector<Async<T>> values) {
+        std::vector<std::shared_ptr<Handle<result_t<T>>>> handles;
+        std::vector<Task*> tasks;
+        handles.reserve(values.size());
+        tasks.reserve(values.size());
+        for (auto& v : values) {
+            auto h = std::make_shared<Handle<result_t<T>>>();
+            tasks.push_back(new Task(drive<T>(h, std::move(v)).release(), this));
+            handles.push_back(std::move(h));
+        }
+        submitted.fetch_add(tasks.size(), std::memory_order_acq_rel);
+        schedule_all(tasks);
+        return handles;
+    }
+
     void join() {
         for (;;) {
             if (terminated.load(std::memory_order_acquire)) return;
@@ -433,6 +456,21 @@ public:
             if (terminated.load(std::memory_order_acquire)) return;
             inject.push_back(t);
             if (inject.size() == 1) inject_filled.store(1, std::memory_order_release);
+        }
+        notify();
+    }
+
+    void schedule_all(const std::vector<Task*>& tasks) {
+        if (tasks.empty()) return;
+        Worker* w = current_worker;
+        if (w && w->pool == this) {
+            if (terminated.load(std::memory_order_acquire)) return;
+            w->push_all(tasks);
+        } else {
+            std::lock_guard g(lock);
+            if (terminated.load(std::memory_order_acquire)) return;
+            for (Task* t : tasks) inject.push_back(t);
+            inject_filled.store(1, std::memory_order_release);
         }
         notify();
     }

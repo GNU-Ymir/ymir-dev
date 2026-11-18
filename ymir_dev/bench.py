@@ -42,6 +42,7 @@ CATEGORY = {
     "exceptions": "exceptions", "concurrency": "concurrency",
     "pool_spawn": "concurrency", "pool_compute": "concurrency", "pool_yield": "concurrency",
     "pool_pingpong": "concurrency", "pool_fanout": "concurrency", "pool_external": "concurrency",
+    "pool_spawn_batch": "concurrency", "pool_fanout_batch": "concurrency",
 }
 BENCHES = list(CATEGORY)
 MULTI_THREADED = {"concurrency"} | {b for b in CATEGORY if b.startswith("pool_")}
