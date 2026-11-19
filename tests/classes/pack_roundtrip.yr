@@ -15,9 +15,10 @@ class Shape {
     pub fn area (self)-> i32;
 }
 
-#[packable (skip-> "draws")]
+#[packable]
 class Square over Shape {
     pub let side : i32;
+    #[nopack]
     let mut draws : usize = 0us;
     pub self (side : i32) with super (Point (1, 2)), side = side {}
     pub over area (self)-> i32 { self.side * self.side }
