@@ -409,6 +409,14 @@ buffer."
                     (yr-looking-at-where))
                baseline)
 
+              ;; A `throws` claimport continues the signature before it, so it is
+              ;; always indented once, even when the return type ends with `?`
+              ;; (which the expression-start check below would otherwise mistake
+              ;; for the end of a complete expression)
+              ((and (looking-at "\\<throws\\>")
+                    (not (yr-in-str-or-cmnt)))
+               (+ baseline yr-indent-offset))
+
               ;; If we're in any other token-tree / sexp, then:
               (t
                (or
