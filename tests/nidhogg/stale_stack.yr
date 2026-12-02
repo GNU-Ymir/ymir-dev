@@ -1,0 +1,93 @@
+use std::io;
+use std::concurrency;
+use etc::runtime::gc;
+
+def MIB = 1_048_576u64;
+def SIZE = 32u64 * MIB;
+
+lazy mut __READY__ : bool = false;
+
+lazy mut __STOP__ : bool = false;
+
+fn ready ()-> bool {
+    atomic {
+        __READY__
+    }
+}
+
+fn stopped ()-> bool {
+    atomic {
+        __STOP__
+    }
+}
+
+/**
+ * Fill `depth` frames of 512 bytes below the caller with the word `w`
+ */
+fn spray (w : usize, depth : u32)-> usize {
+    let dmut a = [0us ; 64];
+    for i in 0us .. 64us {
+        a [i] = w;
+    }
+
+    if (depth == 0u32) return a [3];
+    spray (w, depth - 1u32) + a [depth % 64u32]
+}
+
+/**
+ * Allocate `size` bytes, and leave their address in `depth` frames below the caller only
+ */
+fn leave (size : u64, depth : u32)-> usize {
+    let dmut s = core::types::array::allocArray!u8 (cast!usize (size));
+    s [0] = 1u8;
+    spray (unsafe { cast!usize (s.ptr) }, depth) % 2us
+}
+
+/**
+ * Overwrite the frames just below the caller, the one of `leave` among them
+ */
+fn scrub ()-> usize {
+    let dmut a = [0us ; 128];
+    for i in 0us .. 128us {
+        a [i] = i;
+    }
+
+    a [17] % 2us
+}
+
+/**
+ * Spin until main is done, the address of the block left only in the stack below, deeper than the
+ * frames of the loop, where the frame of a handshake signal is written. The second, smaller block
+ * goes through the same code, leaving its address rather than the first one in the registers
+ */
+fn spin ()-> usize {
+    let r = leave (SIZE, 16u32) + leave (MIB, 1u32) + scrub ();
+    atomic {
+        __READY__ = true;
+    }
+
+    while !stopped () {}
+    r
+}
+
+fn main () {
+    let dmut pool = copy TaskPool (nbThreads-> 1u32);
+    _yrt_gc_collect ();
+    let base = _yrt_gc_live_bytes ();
+
+    pool:.submit ((async || => spin ()) ());
+    while !ready () {}
+
+    _yrt_gc_collect ();
+    _yrt_gc_collect ();
+    let live = _yrt_gc_live_bytes ();
+
+    atomic {
+        __STOP__ = true;
+    }
+
+    pool:.join ();
+    pool:.dispose ();
+
+    println ("words left in the frame of a handshake signal retain nothing: ", live < base + SIZE);
+}
