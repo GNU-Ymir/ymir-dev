@@ -1,0 +1,83 @@
+use std::io;
+use etc::runtime::gc;
+
+def MIB = 1_048_576u64;
+def BLOCKS = 512us;
+def SIZE = 32u64 * MIB;
+
+class Type {
+    pub let id : u64;
+    pub self (id : u64) with id = id {}
+}
+
+record Proto {
+    pub let params : [&Type];
+    pub let retType : &Type;
+    pub let isVariadic : bool;
+
+    pub self (params : [&Type], retType : &Type, isVariadic : bool)
+        with params = params, retType = retType, isVariadic = isVariadic
+    {}
+}
+
+class Decl {
+    pub let proto : Proto;
+    pub self (proto : Proto) with proto = proto {}
+}
+
+extern (C) fn _yrt_unsafe_cast (x : *usize)-> *usize;
+
+/**
+ * Fill the stack below the caller with the word `w`, `depth` frames of 512 bytes deep
+ */
+fn spray (w : usize, depth : u32)-> usize {
+    let dmut a = [0us ; 64];
+    for i in 0us .. 64us {
+        a [i] = w;
+    }
+
+    let words = _yrt_unsafe_cast (a.ptr);
+    let last = unsafe { words [depth % 64u32] };
+    if (depth == 0u32) return last;
+    spray (w, depth - 1u32) + last
+}
+
+lazy mut __INSIDE__ : usize = 0us;
+
+/**
+ * Allocate SIZE bytes in blocks of 64KiB, held by a table whose address is left in __INSIDE__ only,
+ * 4KiB inside it so that it still points into the table once its low byte is overwritten
+ */
+fn leave () {
+    let dmut table = core::types::array::allocArray!([u8]) (BLOCKS);
+    for i in 0us .. BLOCKS {
+        let dmut s = core::types::array::allocArray!u8 (65536us);
+        s [0] = 1u8;
+        table [i] = alias s;
+    }
+
+    __INSIDE__ = unsafe { cast!usize (table.ptr) } + 4096us;
+}
+
+fn build (t : &Type)-> &Decl {
+    copy Decl (Proto (copy [t], t, false))
+}
+
+/**
+ * A record built on a stack left full of the address of a dropped table, then copied into a heap
+ * object: once the stack is cleared, nothing but the padding of the record could retain the table
+ */
+fn main () {
+    let t = copy Type (1u64);
+    _yrt_gc_collect ();
+    let base = _yrt_gc_live_bytes ();
+    leave ();
+    let r = spray (__INSIDE__, 128u32) % 2us;
+    __INSIDE__ = 0us;
+    let d = build (t);
+    let z = spray (0us, 256u32);
+    _yrt_gc_collect ();
+    _yrt_gc_collect ();
+    let live = _yrt_gc_live_bytes ();
+    println ("the padding of a record copied to the heap retains nothing: ", live < base + SIZE, " ", d.proto.retType.id + cast!u64 (r + z));
+}
