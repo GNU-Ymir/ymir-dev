@@ -1,0 +1,52 @@
+use std::io;
+
+class Type {
+    pub let id : u64;
+    pub self (id : u64) with id = id {}
+}
+
+record Proto {
+    pub let params : [&Type];
+    pub let retType : &Type;
+    pub let isVariadic : bool;
+
+    pub self (params : [&Type], retType : &Type, isVariadic : bool)
+        with params = params, retType = retType, isVariadic = isVariadic
+    {}
+}
+
+class Decl {
+    pub let proto : Proto;
+    pub self (proto : Proto) with proto = proto {}
+}
+
+extern (C) fn _yrt_unsafe_cast (x : &Decl)-> *usize;
+
+/**
+ * Leaves the stack filled with words looking like pointers
+ */
+fn dirty (n: i32, x: usize)-> usize {
+    let a = x | 1us;
+    let b = x | 2us;
+    let c = x | 3us;
+    let d = x | 4us;
+    if (n == 0) return a + b + c + d;
+    dirty (n - 1, x) + a + b + c + d
+}
+
+fn build (t : &Type)-> &Decl {
+    copy Decl (Proto (copy [t], t, false))
+}
+
+// a record built on the stack then copied into a heap object carries no stale stack data in its padding
+fn main () {
+    let t = copy Type (1u64);
+    dirty (200, 0xdeadbeef0000us);
+    let d = build (t);
+
+    // the word of isVariadic and its padding, the last of the record, after the vtable and the monitor
+    let words = _yrt_unsafe_cast (d);
+    unsafe {
+        println ("padding word: ", words [6]);
+    }
+}
