@@ -1,0 +1,17 @@
+// A library a test initializes may take SIGINT over while it is left at SIG_DFL, as SDL does to
+// turn it into a quit event: the runner holds the slot, so that Ctrl+C still ends the run.
+
+extern (C) fn signal (sig: i32, handler: fn (i32)-> void)-> usize;
+extern (C) fn signal (sig: i32, handler: usize)-> usize;
+extern (C) fn raise (sig: i32)-> i32;
+
+fn swallow (_ : i32) {}
+
+__test {
+    let previous = signal(2, &swallow);
+    if (previous != 0us) {
+        signal(2, previous);
+    }
+
+    raise(2);
+}
