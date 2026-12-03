@@ -1,0 +1,48 @@
+use std::io;
+use std::config;
+use std::config::{json, toml};
+
+class Version {
+    let major: i32;
+    let minor: i32;
+
+    pub self (major: i32, minor: i32) with major = major, minor = minor {}
+
+    impl Serializable {
+        pub over serialize (self)-> &Config {
+            copy Str (std::conv::to!{[c8]} (self.major) ~ "." ~ std::conv::to!{[c8]} (self.minor))
+        }
+    }
+}
+
+#[serializable]
+class Package {
+    pub let name : [c8];
+    pub let version : &Version;
+
+    pub self (name : [c8], version : &Version) with name = name, version = version {}
+}
+
+#[serializable (case-> "kebab-case")]
+class Target over Package {
+    #[key ("dir")]
+    let _buildDir : [c8] = "build";
+
+    let maxJobs : i32 = 4;
+
+    pub self () with super ("midgard", copy Version (3, 3)) {}
+}
+
+#[serializable (case-> "SCREAMING_SNAKE_CASE")]
+record Env {
+    pub let homeDir : [c8] = "/home/foo";
+    pub let nbThreads : i32 = 8;
+
+    pub self () {}
+}
+
+fn main () {
+    let p : &Package = copy Target ();
+    println (toml::dump (p.to!{&Config} ()));
+    println (json::dump (Env ().to!{&Config} ()));
+}

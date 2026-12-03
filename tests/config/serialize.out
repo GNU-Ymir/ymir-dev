@@ -1,0 +1,6 @@
+dir = "build"
+max-jobs = 4
+name = "midgard"
+version = "3.3"
+
+{"HOME_DIR": "/home/foo", "NB_THREADS": 8}
