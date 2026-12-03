@@ -1,0 +1,75 @@
+use std::io;
+
+fn half (x : i32)-> (i32)? {
+    println ("half ", x);
+    if x % 2 == 0 { (x / 2)? } else { none }
+}
+
+fn quarter (x : i32)-> i32 {
+    let Ok (h : i32) = half (x) else { return -1; };
+    let Ok (q : i32) = half (h) else { return -2; };
+    q
+}
+
+fn firstTwo (s : [i32])-> i32 {
+    let [a, b, _...] = s else { return 0; };
+    a + b
+}
+
+fn evens (s : [i32])-> i32 {
+    let mut sum = 0;
+    for i in s {
+        let Ok (h : i32) = half (i) else { continue; };
+        let 0 = h % 5 else { sum += h; continue; };
+        break;
+    }
+    sum
+}
+
+class Odd over Exception {
+    pub self () {}
+}
+
+fn strict (x : i32)-> i32 throws Odd {
+    let Ok (h : i32) = half (x) else { throw copy Odd (); };
+    h
+}
+
+async one (x : i32)-> (i32)? {
+    await;
+    if x > 0 { (x)? } else { none }
+}
+
+async add (x : i32, y : i32)-> (i32)? {
+    let Ok (a : i32) = await one (x) else { return none; };
+    let Ok (b : i32) = await one (y) else { return none; };
+    (a + b)?
+}
+
+fn main () {
+    println (quarter (8));
+    println (quarter (6));
+    println (quarter (5));
+
+    println (firstTwo (copy [3, 4, 5]));
+    println (firstTwo (copy [3]));
+
+    println (evens (copy [2, 3, 4, 6, 20, 8]));
+
+    {
+        println (strict (4));
+        println (strict (3));
+    } catch {
+        _ : &Odd => { println ("odd"); }
+    }
+
+    let dmut s = copy [7, 8];
+    {
+        let [ref mut a, _...] = ref s else { return; };
+        a = 0;
+    }
+    println (s);
+
+    println (add (1, 2).run ());
+    println (add (1, 0).run ());
+}

@@ -1,0 +1,23 @@
+half 8
+half 4
+2
+half 6
+half 3
+-2
+half 5
+-1
+7
+0
+half 2
+half 3
+half 4
+half 6
+half 20
+6
+half 4
+2
+half 3
+odd
+[0, 8]
+Ok(3)
+Err()
