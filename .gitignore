@@ -10,3 +10,7 @@ __pycache__/
 
 # Machine-local: the repo paths start was given
 /ymir-dev.json
+
+# Editor and test-run leftovers
+/.idea/
+/.ymir_test_success
