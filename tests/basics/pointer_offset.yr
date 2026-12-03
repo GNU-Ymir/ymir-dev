@@ -1,0 +1,31 @@
+use std::io;
+
+fn next (dmut p: *u64)-> dmut *u64 {
+    alias p + 8us
+}
+
+fn prev (dmut p: *u64)-> dmut *u64 {
+    alias p - 8us
+}
+
+fn put (dmut p: *u64, v: u64) {
+    unsafe { *p = v; }
+}
+
+// the offset of a pointer to mutable data, by a binary operator and by a compound assignment, is written through
+fn main () {
+    let dmut a = [0u64; 6];
+    let dmut p = alias &a[0];
+    put (alias p, 1u64);
+    put (alias next (alias p), 2u64);
+
+    let dmut q = alias p;
+    q += 32us;
+    put (alias q, 5u64);
+    put (alias prev (alias q), 4u64);
+    q -= 8us;
+    put (alias q - 8us, 3u64);
+
+    put (alias p + 40us, 6u64);
+    println ("a = ", a);
+}
