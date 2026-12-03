@@ -352,3 +352,27 @@ use sdl3::surface;
 EOF
 dfs $I/SDL_image.h 'SDL_IMAGE_(MAJOR|MINOR|MICRO)_VERSION' i32
 fns $I/SDL_image.h --skip-type 'SDL_IOStream|SDL_Renderer|SDL_Texture|SDL_GPU|IMG_Animation'; } | out image
+
+{ lic; head_doc SDL_gamepad.h "SDL provides a low-level joystick API, which just treats joysticks as an arbitrary pile of buttons, axes, and hat switches. The gamepad API sits on top of it and maps them to the controls of a console controller, a south button, a left stick... The joystick and sensor subsystems are not bound: the types of theirs the gamepad functions take (SDL_Joystick, SDL_JoystickConnectionState, SDL_SensorType, SDL_GUID) are declared here. SDL_GamepadBinding holds unions, it is written by hand."
+cat <<'EOF2'
+in gamepad;
+
+use sdl3::{events, iostream, properties};
+
+EOF2
+st $H/SDL_guid.h SDL_GUID
+td $H/SDL_joystick.h SDL_Joystick
+echo
+en $H/SDL_joystick.h SDL_JoystickConnectionState
+en $H/SDL_sensor.h SDL_SensorType
+td $H/SDL_gamepad.h SDL_Gamepad
+echo
+en $H/SDL_gamepad.h SDL_GamepadType
+en $H/SDL_gamepad.h SDL_GamepadButton
+en $H/SDL_gamepad.h SDL_GamepadButtonLabel
+en $H/SDL_gamepad.h SDL_GamepadAxis
+en $H/SDL_gamepad.h SDL_GamepadBindingType
+cat "$E/sdl_gamepad_binding.yr"
+# the capabilities of a gamepad are those of its joystick, the header naming them by the joystick's macros
+props $H/SDL_joystick.h 'SDL_PROP_JOYSTICK_CAP_\w+' | sed 's/SDL_PROP_JOYSTICK_CAP_/SDL_PROP_GAMEPAD_CAP_/'
+fns $H/SDL_gamepad.h; } | out gamepad

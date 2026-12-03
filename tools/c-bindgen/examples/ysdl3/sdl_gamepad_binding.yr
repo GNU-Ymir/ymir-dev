@@ -1,0 +1,69 @@
+/**
+ * The axis of a joystick a binding reads, SDL_GamepadBinding.input.axis.
+ */
+@data
+pub record SDL_GamepadBindingInputAxis {
+    pub let mut axis: i32 = 0;
+    pub let mut axis_min: i32 = 0;
+    pub let mut axis_max: i32 = 0;
+}
+
+/**
+ * The hat of a joystick a binding reads, SDL_GamepadBinding.input.hat.
+ */
+@data
+pub record SDL_GamepadBindingInputHat {
+    pub let mut hat: i32 = 0;
+    pub let mut hat_mask: i32 = 0;
+}
+
+/**
+ * The input of a joystick a binding reads, the one its input_type names, SDL_GamepadBinding.input.
+ */
+@overlaid
+pub record SDL_GamepadBindingInput {
+    pub let mut button: i32 = 0;
+    pub let mut axis: SDL_GamepadBindingInputAxis = SDL_GamepadBindingInputAxis();
+    pub let mut hat: SDL_GamepadBindingInputHat = SDL_GamepadBindingInputHat();
+
+    pub self () {}
+}
+
+/**
+ * The axis of the gamepad a binding drives, SDL_GamepadBinding.output.axis.
+ */
+@data
+pub record SDL_GamepadBindingOutputAxis {
+    pub let mut axis: SDL_GamepadAxis = SDL_GamepadAxis::SDL_GAMEPAD_AXIS_INVALID;
+    pub let mut axis_min: i32 = 0;
+    pub let mut axis_max: i32 = 0;
+}
+
+/**
+ * The control of the gamepad a binding drives, the one its output_type names, SDL_GamepadBinding.output.
+ */
+@overlaid
+pub record SDL_GamepadBindingOutput {
+    pub let mut button: SDL_GamepadButton = SDL_GamepadButton::SDL_GAMEPAD_BUTTON_INVALID;
+    pub let mut axis: SDL_GamepadBindingOutputAxis = SDL_GamepadBindingOutputAxis();
+
+    pub self () {}
+}
+
+/**
+ * A mapping between one joystick input to a gamepad control.
+ *
+ * A gamepad has a collection of several bindings, to say, for example, when joystick button number 5 is pressed, that
+ * should be treated like the gamepad's "start" button.
+ *
+ * SDL has these bindings built-in for many popular controllers, and can add more with a simple text string. Those
+ * strings are parsed into a collection of these structs to make it easier to operate on the data.
+ */
+@data
+pub record SDL_GamepadBinding {
+    pub let mut input_type: SDL_GamepadBindingType = SDL_GamepadBindingType::SDL_GAMEPAD_BINDTYPE_NONE;
+    pub let mut input: SDL_GamepadBindingInput = SDL_GamepadBindingInput();
+    pub let mut output_type: SDL_GamepadBindingType = SDL_GamepadBindingType::SDL_GAMEPAD_BINDTYPE_NONE;
+    pub let mut output: SDL_GamepadBindingOutput = SDL_GamepadBindingOutput();
+}
+
