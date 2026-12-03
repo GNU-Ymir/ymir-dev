@@ -1,0 +1,124 @@
+use std::io;
+
+trait Describe {
+    pub fn describe (self)-> [c8];
+
+    pub fn twice (self)-> [c8] {
+        self.describe () ~ " " ~ self.describe ()
+    }
+}
+
+impl Describe for i32 {
+    pub over describe (self)-> [c8] {
+        if self < 0 { "negative" } else { "positive" }
+    }
+}
+
+impl {T impl Describe} Describe for [T] {
+    pub over describe (self)-> [c8] {
+        let mut res = "[";
+        for i, x in self {
+            if i != 0us { res = res ~ ", "; }
+            res = res ~ x.describe ();
+        }
+        res ~ "]"
+    }
+}
+
+record Point {
+    pub let x : i32;
+    pub let y : i32;
+
+    pub self (x : i32, y : i32) with x = x, y = y {}
+}
+
+impl Describe for Point {
+    pub over describe (self)-> [c8] {
+        "point (" ~ self.x.describe () ~ ", " ~ self.y.describe () ~ ")"
+    }
+}
+
+enum Color
+| RED = 1
+| GREEN = 2;
+
+impl Describe for Color {
+    pub over describe (self)-> [c8] {
+        match self {
+            Color::RED => { "red" }
+            _ => { "green" }
+        }
+    }
+}
+
+class Circle {
+    pub self () {}
+    pub fn name (self)-> [c8] { "circle" }
+}
+
+class Square {
+    pub self () {}
+    pub fn name (self)-> [c8] { "square" }
+}
+
+union Shape
+| &Circle
+| &Square;
+
+impl Describe for &Shape {
+    pub over describe (self)-> [c8] {
+        match self {
+            c : &Circle => { "a " ~ c.name () }
+            s : &Square => { "a " ~ s.name () }
+        }
+    }
+}
+
+trait Counter {
+    pub fn incr (mut self);
+}
+
+impl Counter for i32 {
+    pub over incr (mut self) { self += 1; }
+}
+
+impl Counter for Point {
+    pub over incr (mut self) { self = Point (self.x + 1, self.y + 1); }
+}
+
+fn show {T impl Describe} (x : T)-> [c8] {
+    x.twice ()
+}
+
+fn bump {T impl Counter} (ref mut x : T) {
+    x:.incr ();
+    x:.incr ();
+}
+
+fn main () {
+    println (show (3));
+    println ((-2).describe ());
+
+    let s : [i32] = copy [1, -1, 2];
+    println (show (s));
+
+    let n : [[i32]] = copy [copy [1], copy [-2, 3]];
+    println (n.describe ());
+
+    let mut p = Point (1, -1);
+    println (show (p));
+    p:.incr ();
+    bump (ref p);
+    println (p.describe ());
+
+    println (show (Color::RED));
+    println (Color::GREEN.describe ());
+
+    let sh : &Shape = copy Square ();
+    println (show (sh));
+
+    let mut i = 41;
+    i:.incr ();
+    bump (ref i);
+    println (i);
+}
