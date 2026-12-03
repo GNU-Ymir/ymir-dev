@@ -1,0 +1,77 @@
+use std::io;
+
+mod Email {
+    pub fn opMatch (s: [c8])-> ([c8], [c8])? {
+        println ("opMatch Email ", s);
+        for i, c in s {
+            if (c == '@') {
+                return (s[0us .. i], s[i + 1us .. $])?;
+            }
+        }
+
+        none
+    }
+}
+
+class Point {
+    prv let _x: i32;
+    prv let _y: i32;
+
+    pub self (x: i32, y: i32)
+        with _x = x, _y = y
+    {}
+}
+
+@companion
+mod Point {
+    pub fn opMatch (p: &Point)-> (i32, i32)? {
+        println ("opMatch Point");
+        (p._x, p._y)?
+    }
+}
+
+mod Cons {
+    pub fn opMatch (s: [i32])-> (i32, [i32])? {
+        if (s.len == 0us) {
+            return none;
+        }
+
+        (s[0us], s[1us .. $])?
+    }
+}
+
+fn describe (addr: [c8])-> [c8] {
+    match addr {
+        Email ("root", _) => { "root" }
+        Email (u, "ymir") => { u }
+        _ => { "other" }
+    }
+}
+
+fn sum (s: [i32])-> i32 {
+    let mut total = 0;
+    let mut rest = s;
+    while let Cons (h, t) = rest {
+        total += h;
+        rest = t;
+    }
+
+    total
+}
+
+fn main () {
+    println (describe ("root@ymir"));
+    println (describe ("emile@ymir"));
+    println (describe ("nobody"));
+
+    match copy Point (3, 4) {
+        Point (x, y) => { println (x * x + y * y); }
+        _ => {}
+    }
+
+    println (sum (copy [1, 2, 3]));
+
+    if let Email (u, _) = "a@b" {
+        println (u);
+    }
+}
