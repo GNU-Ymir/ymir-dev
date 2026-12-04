@@ -1,0 +1,48 @@
+use std::io;
+
+@packed
+record Ev {
+    pub let mut events: u32;
+    pub let mut data: u64;
+    pub self (events: u32, data: u64) with events = events, data = data {}
+}
+
+@data @packed
+record Pair {
+    pub let a: u8;
+    pub let b: u64;
+}
+
+record Holder {
+    pub let tag: u8;
+    pub let pair: Pair;
+    pub self (tag: u8, pair: Pair) with tag = tag, pair = pair {}
+}
+
+fn offset (base: *void, field: *void)-> usize {
+    unsafe { cast!usize (field) - cast!usize (base) }
+}
+
+// a @packed record lays its fields at alignment 1, its stride is its ::size
+fn main () {
+    let dmut evs = copy [Ev (0u32, 0u64); 3];
+    evs[0].events = 0x11u32; evs[0].data = 0x22u64;
+    evs[1].events = 0x33u32; evs[1].data = 0x44u64;
+    evs[2].events = 0x55u32; evs[2].data = 0x66u64;
+
+    let p = Pair (1u8, 0x0102030405060708u64);
+    let h = Holder (9u8, p);
+    unsafe {
+        let base = cast!{*void} (evs.ptr);
+        println ("Ev: size ", Ev::size, ", data at ", offset (base, cast!{*void} (&evs[0].data)), ", stride ", offset (base, cast!{*void} (&evs[1])));
+
+        let words = cast!{*u32} (base);
+        println ("words: ", *words, " ", *(words + 4us), " ", *(words + 8us), " ", *(words + 12us), " ", *(words + 16us));
+
+        println ("Pair: size ", Pair::size, ", b at ", offset (cast!{*void} (&p), cast!{*void} (&p.b)));
+        println ("Holder: size ", Holder::size, ", pair at ", offset (cast!{*void} (&h), cast!{*void} (&h.pair)));
+    }
+
+    for e in evs { println (e.events, " ", e.data); }
+    println (h.tag, " ", h.pair.a, " ", h.pair.b);
+}
