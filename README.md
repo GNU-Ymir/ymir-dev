@@ -103,31 +103,40 @@ pushes nothing.
 
 ### Release workflow
 
-gyc `<v>` is released from the heads of bootstrap's and gymir's default branches, and bundles a
-new midgard, the next minor of yruntime's last tag:
+gyc `<v>` is released from the heads of bootstrap's and gymir's default branches, and bundles the
+midgard of a new minor, `<m>.1`, whose `<m>.0` is released first with the previous gyc (gyc 1.16.0
+bundles midgard 4.3.1, and 4.3.0 was built with gyc 1.15.0):
 
 1. **Tickets.** In Plane, one `Prepare <v>` work item per repository that gets a branch: `GYC-*`
    (gymir) and `MID-*` (yruntime). Add a `YMI-*` (bootstrap) when bootstrap's `YMIR_VERSION`
    changes, and a `BUILD-*` (CD_suite) when prepare-release has chain stages to add. The branches
    and pull request titles are named after these keys.
-2. **Bootstrap.** Its default branch declares `<v>` (`gyllir.toml`'s `version`) and the toolchain
-   that compiles it (`YMIR_VERSION`: the last gyc of the previous minor, and the midgard it
-   compiles against). To change the toolchain, run `prepare-release`, edit `YMIR_VERSION` when
-   asked, and merge the `YMI-*` pull request it opens.
-3. **Tag bootstrap.** Dispatch bootstrap's *Release* workflow on its default branch. It tags `<v>`
+2. **Midgard `<m>.0`.** On yruntime's default branch, which still builds with the last gyc of the
+   previous minor (its `YMIR_VERSION`), dispatch *Bump minor version*, then *Release*. It tags
+   `<m>.0`. Bootstrap can then compile and test against the std of the minor that gyc `<v>` ships,
+   instead of the one of the previous gyc.
+3. **Bootstrap.** Its default branch declares `<v>` (`gyllir.toml`'s `version`) and the toolchain
+   that compiles it: `YMIR_VERSION`'s `YMIR_BOOTSTRAP_VERSION`, the last gyc of the previous
+   minor, and `MIDGARD_VERSION`, `<m>.0`, with `gyllir.toml`'s `[compiler]` and `[std]`,
+   `gyllir.lock` on yruntime's `<m>.0` tag and `common.yr`'s `MIDGARD_VERSION`
+   (`tools/set-version.sh`). The new std changes the `.sem`/`.yil` goldens that instantiate it:
+   regenerate them from the CI image (`docker build --target build`, then `./ymirc.test` in it,
+   whose `/tmp/ymir_errors/` holds what each failing case produced). Merge that `YMI-*` pull
+   request (`prepare-release` can open one that edits `YMIR_VERSION` alone).
+4. **Tag bootstrap.** Dispatch bootstrap's *Release* workflow on its default branch. It tags `<v>`
    and publishes `libymirc`. gymir's release checks this tag out and fails without it.
-4. **`uv run prepare-release`.** It opens:
+5. **`uv run prepare-release`.** It opens:
    - yruntime `MID-*-compile-from-<major.minor>`: `YMIR_BOOTSTRAP_VERSION=<v>`, and the midgard
-     version bumped to the next minor;
+     version bumped to `<m>.1`, the next patch of yruntime's last tag;
    - gymir `GYC-*-prepare-<v>`: `YMIR_VERSION` restating bootstrap's, with `MIDGARD_BRANCH` on the
      yruntime branch;
    - CD_suite: the stages of the released gyc it does not list yet. The gyc being prepared is not
      released yet, so its stage comes with the next release.
-5. **Midgard.** Whatever the new gyc requires of the std goes on the yruntime branch. Leave its
-   pull request open: the release merges it.
-6. **Merge gymir's pull request**, then dispatch gymir's *Release* workflow. It builds gyc from the
+6. **Midgard `<m>.1`.** Whatever the new gyc requires of the std goes on the yruntime branch. Leave
+   its pull request open: the release merges it.
+7. **Merge gymir's pull request**, then dispatch gymir's *Release* workflow. It builds gyc from the
    bootstrap tag, bundles the head of `MIDGARD_BRANCH`, and publishes the `.deb`. Then it
-   dispatches yruntime's release, which builds midgard with that gyc, tags its version, and merges
+   dispatches yruntime's release, which builds midgard with that gyc, tags `<m>.1`, and merges
    the yruntime pull request.
 
 ## Existing checkouts

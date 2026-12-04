@@ -147,9 +147,9 @@ def std_version(toml: str) -> str:
     return ""
 
 
-def next_minor(version: str) -> str:
-    major, minor = key(version)[:2]
-    return f"{major}.{minor + 1}.0"
+def next_patch(version: str) -> str:
+    major, minor, patch = key(version)[:3]
+    return f"{major}.{minor}.{patch + 1}"
 
 
 def human_join(items: list[str]) -> str:
@@ -265,8 +265,15 @@ def prepare(tty, dry_run: bool, gymir: Repo, bootstrap: Repo, yruntime: Repo, cd
     gcc = ask(tty, "gcc (GCC_VERSION)", setting(b_version, "GCC_VERSION"))
     gyllir = ask(tty, "gyllir (GYLLIR_VERSION)", setting(b_version, "GYLLIR_VERSION"))
 
+    # The midgard of a new minor is released first from yruntime's default branch, built with the gyc
+    # compiling bootstrap, and the gyc being released bundles its next patch.
     current_midgard = package_version(yruntime.at_default("gyllir.toml"))
-    midgard_default = next_minor(current_midgard) if current_midgard in yruntime.releases else current_midgard
+    if current_midgard in yruntime.releases:
+        midgard_default = next_patch(current_midgard)
+    else:
+        midgard_default = current_midgard
+        warn(f"yruntime's {yruntime.default} declares midgard {current_midgard}, not released yet - release it "
+             f"from {yruntime.default} first, and bundle its next patch")
     midgard = ask(tty, f"midgard gyc {gyc} bundles", midgard_default)
     if midgard in yruntime.releases:
         die(f"yruntime already has a release {midgard}")
