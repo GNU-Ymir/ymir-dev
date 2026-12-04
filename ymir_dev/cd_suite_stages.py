@@ -35,12 +35,13 @@ def setting(repo: str, ref: str, name: str) -> str | None:
 
 def bundled_midgard(gymir: str, yruntime: str, gyc: str) -> str:
     """The midgard a gyc release bundles: named by its YMIR_VERSION until MIDGARD_BRANCH replaced
-    it, and since then the yruntime release built with that gyc."""
+    it, and since then the first yruntime release built with that gyc (the next minor's .0 is
+    built with it too, before the next gyc)."""
     named = setting(gymir, gyc, "MIDGARD_VERSION")
     if named:
         return named
     built = [t for t in releases(yruntime) if setting(yruntime, t, "YMIR_BOOTSTRAP_VERSION") == gyc]
-    return built[-1] if built else ""
+    return built[0] if built else ""
 
 
 def ask(tty, question: str, default: str) -> str:
