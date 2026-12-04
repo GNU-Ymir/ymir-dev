@@ -1,0 +1,61 @@
+use std::io;
+use std::net;
+use std::net::tcp;
+use std::concurrency;
+
+async echo (dmut server : &TcpListener) -> bool {
+    let dmut acc = alias (await server:.accept ());
+    if let Ok (dmut c) = alias acc {
+        let msg = await c:.receive!{[c8]} ();
+        let mut ok = false;
+        if let Ok (m) = msg {
+            ok = (await c:.send (m)).hasValue;
+        }
+
+        c:.dispose ();
+        return ok;
+    }
+
+    false
+}
+
+async acceptClosed (dmut server : &TcpListener) -> bool {
+    let dmut acc = alias (await server:.accept ());
+    match acc {
+        Err (e : &TcpError) => { return e.code == TcpErrorCode::SOCKET_CLOSED; }
+        _ => { return false; }
+    }
+}
+
+fn main () throws TcpError {
+    let dmut server = copy TcpListener (SockAddr (Ipv4::LOCALHOST, 0u16));
+    let dmut pool = copy TaskPool (nbThreads-> 1u32);
+
+    let dmut served = pool:.submit (echo (alias server));
+    let dmut client = copy TcpStream::connect (server.addr);
+    client:.sendBlocking ("ping");
+    println (client:.receiveBlocking!{[c8]} ());
+    println (served:.wait ());
+    client:.dispose ();
+
+    let dmut other = copy TcpStream::connect (server.addr);
+    let dmut acc = server:.accept ().run ();
+    if let Ok (dmut peer) = alias acc {
+        println (other:.send ((7u32, "seven")).run ().hasValue);
+        println (peer:.receiveBlocking!{(u32, [c8])} ());
+
+        peer:.sendBlocking (copy [copy [1, 2], copy [3]]);
+        println (other:.receive!{[[i32]]} ().run ());
+
+        peer:.dispose ();
+        println (other:.receive!{u8} ().run ().hasValue);
+    }
+
+    other:.dispose ();
+
+    let dmut closed = pool:.submit (acceptClosed (alias server));
+    server:.dispose ();
+    println (closed:.wait ());
+
+    pool:.dispose ();
+}
