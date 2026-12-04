@@ -33,9 +33,9 @@ fn main () throws TcpError, ResolveError {
 
     let dmut server = listen ();
     let dmut client = copy TcpStream::connect ("localhost", server.addr.port);
-    let dmut accepted = server:.accept ();
-    client:.send ("ping");
-    println (accepted:.receive!{[c8]} ());
+    let dmut accepted = server:.acceptBlocking ();
+    client:.sendBlocking ("ping");
+    println (accepted:.receiveBlocking!{[c8]} ());
     println (client.addr.ip);
 
     client:.dispose ();
