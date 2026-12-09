@@ -20,6 +20,7 @@ REMOTES = {
     "ymir-lsp": "git@github.com:GNU-Ymir/ymir-lsp.git",
     "gyllir": "https://github.com/GNU-Ymir/Gyllir.git",
     "heimdall": "git@github.com:GNU-Ymir/heimdall.git",
+    "brokkr": "git@github.com:GNU-Ymir/brokkr.git",
 }
 GCC_REMOTE = "git://gcc.gnu.org/git/gcc.git"
 
