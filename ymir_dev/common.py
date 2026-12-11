@@ -17,8 +17,6 @@ BUILD = ROOT / "build"
 TARGET = ROOT / "target"
 LOGS = ROOT / "logs"
 
-TRIPLE = "x86_64-linux-gnu"
-
 
 def say(msg: str) -> None:
     print(f"\033[1;34m==>\033[0m {msg}", flush=True)

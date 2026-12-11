@@ -1,4 +1,4 @@
-"""uv run tests: compiles and runs tests/**/*.yr with the target/ gyc, against their expected outputs.
+"""uv run tests: compiles and runs tests/**/*.yr with the target/ compiler, against their expected outputs.
 
 A case is tests/<suite>/<name>.yr, next to files of the same basename:
 
@@ -6,7 +6,7 @@ A case is tests/<suite>/<name>.yr, next to files of the same basename:
     <name>.status  its exit status, a number or a signal name as SIGABRT (default 0)
     <name>.stderr  lines its stderr must contain, in that order (the text differs with -g)
     <name>.in      its stdin (default empty)
-    <name>.flags   extra gyc flags, on one line
+    <name>.flags   extra compiler flags, on one line
     <name>.env     more environments to run it in, one per line of VAR=value assignments
 
 Each case is compiled once per mode, `debug` (-g) and `release` (-O2) by default, and run in the
@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .common import BUILD, ROOT, die, say
-from .exec_ import gyc_command
+from .exec_ import compiler_command
 
 TESTS = ROOT / "tests"
 OUT = BUILD / "tests"
@@ -91,9 +91,9 @@ def run_case(case: Path, mode: str, timeout: float) -> list:
     binary = work / f"{case.stem}.{mode}"
     flags = shlex.split(expected(case, ".flags", ""))
     envs = environments(case)
-    # Compiled from tests/, so that the paths in the diagnostics and panics are rel. gyc writes
-    # its diagnostics on stdout.
-    compiled = subprocess.run(gyc_command([*MODES[mode], *flags, rel, "-o", binary]), cwd=TESTS,
+    # Compiled from tests/, so that the paths in the diagnostics and panics are rel. Both streams
+    # are read: the diagnostics go to one or the other depending on the compiler.
+    compiled = subprocess.run(compiler_command([*MODES[mode], *flags, rel, "-o", binary]), cwd=TESTS,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     if compiled.returncode != 0:
         report = "compilation failed:\n" + ANSI.sub("", compiled.stdout)
