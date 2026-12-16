@@ -1,0 +1,70 @@
+use std::io;
+use std::algorithm::searching;
+
+class Oops over Exception {
+    pub self () {}
+}
+
+fn check (i : i32)-> i32 throws Oops {
+    if i > 1 { throw copy Oops (); }
+    i
+}
+
+/**
+ * The line the stack trace `trace` gives to the frame of the function `name`, empty when it has none
+ */
+fn lineOf (trace : [c8], name : [c8])-> [c8] {
+    let mut inFrame = false;
+    let mut start = 0us;
+    for i in 0us .. trace.len + 1us {
+        if i == trace.len || trace [i] == '\n' {
+            let line = trace [start .. i];
+            if inFrame {
+                if let Ok (c) = rfind (line, ':') {
+                    return line [c + 1us .. $];
+                }
+                return "";
+            }
+
+            for j in 0us .. line.len {
+                if startsWith (line [j .. $], name) { inFrame = true; }
+            }
+            start = i + 1us;
+        }
+    }
+    ""
+}
+
+/**
+ * Prints whether the trace of `o` gives the line `line` to the frame of main, a build without -g having no trace
+ */
+fn expect (o : &Oops, line : [c8]) {
+#if debug
+    let got = lineOf (o.getStackTrace (), "trace_line::main ");
+    if got == line { println ("ok"); } else { println ("line ", got, " instead of ", line); }
+#else
+    o;
+    line;
+    println ("ok");
+#end
+}
+
+fn main () {
+    let x = 2;
+    let a = {
+        check (x)
+    } catch {
+        o : &Oops => { expect (o, "55"); 0 }
+    };
+
+    let mut b = 0;
+    for _ in 0 .. 1 {
+        b = {
+            check (x)
+        } catch {
+            o : &Oops => { expect (o, "63"); 0 }
+        };
+    }
+
+    println (a + b);
+}
