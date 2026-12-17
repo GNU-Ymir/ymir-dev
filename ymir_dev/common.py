@@ -103,3 +103,43 @@ def require(*tools: str) -> None:
     missing = [t for t in tools if shutil.which(t) is None]
     if missing:
         die(f"missing host tools: {', '.join(missing)}")
+
+
+# ---------------------------------------------------------------------------------------------
+# WebAssembly: the wasi-sdk brokkr compiles and links wasm32-wasip1 with, and the wasmtime running it
+# ---------------------------------------------------------------------------------------------
+
+WASM_TRIPLE = "wasm32-wasip1"
+WASM = TOOLCHAIN / "wasm"
+
+
+def wasm_tool(prefix: str) -> Path:
+    """The directory of toolchain/wasm/<prefix>-*, the newest when there are several."""
+    found = sorted(d for d in WASM.glob(f"{prefix}-*") if d.is_dir())
+    if not found:
+        die(f"no {prefix} in {WASM}: unpack one there to build or run WebAssembly")
+    return found[-1]
+
+
+def wasi_sdk() -> Path:
+    return wasm_tool("wasi-sdk")
+
+
+def wasmtime() -> Path:
+    return wasm_tool("wasmtime") / "wasmtime"
+
+
+def wasm_env() -> dict:
+    """The environment of a gyllir building for WebAssembly: brokkr finds the wasi-sdk through WASI_SDK_PATH, and
+    gyllir runs the `ar` and the `ld` of the PATH, which work/wasm-bin answers with the llvm-ar and the wasm-ld of
+    the sdk (lld picks its flavor from its name, so `ld` is a script, not a link)."""
+    sdk = wasi_sdk()
+    bin_ = WORK / "wasm-bin"
+    bin_.mkdir(parents=True, exist_ok=True)
+    write_if_changed(bin_ / "ld", f'#!/bin/sh\nexec "{sdk / "bin" / "wasm-ld"}" "$@"\n')
+    (bin_ / "ld").chmod(0o755)
+    ar = bin_ / "ar"
+    if not ar.is_symlink() or ar.resolve() != (sdk / "bin" / "llvm-ar").resolve():
+        ar.unlink(missing_ok=True)
+        ar.symlink_to(sdk / "bin" / "llvm-ar")
+    return env_with_path(bin_, WASI_SDK_PATH=str(sdk))

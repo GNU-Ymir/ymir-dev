@@ -13,6 +13,10 @@ Each case is compiled once per mode, `debug` (-g) and `release` (-O2) by default
 inherited environment, then once more per line of its .env. The output of a failing run is left in
 build/tests/<suite>/<name>.<mode>[.<n>].{out,err,status}, <n> numbering the lines of the .env;
 --update writes it as the expected files instead.
+
+--wasm compiles the cases for wasm32-wasip1 instead (`uv run preview --wasm` builds its midgard) and runs
+them under the wasmtime of toolchain/wasm, its directory mapped and its .env passed: a trap is a SIGABRT.
+The suites of WASM_UNSUPPORTED are left out, and so is a case with a <name>.nowasm, which says why.
 """
 
 import argparse
@@ -27,13 +31,22 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
-from .common import BUILD, ROOT, die, say
+from .common import BUILD, ROOT, WASM_TRIPLE, die, say, wasi_sdk, wasmtime
 from .exec_ import compiler_command
 
 TESTS = ROOT / "tests"
 OUT = BUILD / "tests"
 MODES = {"debug": ["-g"], "release": ["-O2"]}
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
+
+# The suites a WebAssembly program cannot run: sockets, and the collector's threads, forks and signals
+WASM_UNSUPPORTED = ("net", "nidhogg")
+
+# The exit status of wasmtime on a trap, what an abort is in WebAssembly
+WASM_TRAP = 134
+
+# The bytes of native stack wasmtime lets the module use, as many as its linear stack can hold frames for
+WASM_STACK = 8 * 1024 * 1024
 
 
 @dataclass
@@ -84,39 +97,51 @@ def environments(case: Path) -> list:
     return ["", *(line for line in lines if line)]
 
 
-def run_case(case: Path, mode: str, timeout: float) -> list:
+def run_case(case: Path, mode: str, timeout: float, wasm: bool) -> list:
     rel = case.relative_to(TESTS)
     work = OUT / rel.parent
     work.mkdir(parents=True, exist_ok=True)
-    binary = work / f"{case.stem}.{mode}"
+    binary = work / f"{case.stem}.{mode}{'.wasm' if wasm else ''}"
     flags = shlex.split(expected(case, ".flags", ""))
+    target = ["--target", WASM_TRIPLE] if wasm else []
     envs = environments(case)
     # Compiled from tests/, so that the paths in the diagnostics and panics are rel. Both streams
     # are read: the diagnostics go to one or the other depending on the compiler.
-    compiled = subprocess.run(compiler_command([*MODES[mode], *flags, rel, "-o", binary]), cwd=TESTS,
+    compiled = subprocess.run(compiler_command([*target, *MODES[mode], *flags, rel, "-o", binary]), cwd=TESTS,
+                              env={**os.environ, "WASI_SDK_PATH": str(wasi_sdk())} if wasm else None,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     if compiled.returncode != 0:
         report = "compilation failed:\n" + ANSI.sub("", compiled.stdout)
         return [Result(case, mode, env, False, report) for env in envs]
 
-    results = [run_binary(case, mode, env, f".{i}" if i else "", binary, timeout)
+    results = [run_binary(case, mode, env, f".{i}" if i else "", binary, timeout, wasm)
                for i, env in enumerate(envs)]
     if all(r.ok for r in results):
         binary.unlink(missing_ok=True)
     return results
 
 
-def run_binary(case: Path, mode: str, env: str, suffix: str, binary: Path, timeout: float) -> Result:
+def wasm_command(binary: Path, variables: dict) -> list:
+    """The wasmtime command running binary, with the exceptions of WebAssembly, its directory as the current one and
+    the variables of its environment."""
+    passed = [a for name, value in variables.items() for a in ("--env", f"{name}={value}")]
+    return [wasmtime(), "run", "-W", "exceptions=y", "-W", f"max-wasm-stack={WASM_STACK}", "--dir", ".::.",
+            *passed, binary.name]
+
+
+def run_binary(case: Path, mode: str, env: str, suffix: str, binary: Path, timeout: float, wasm: bool) -> Result:
     rel = case.relative_to(TESTS)
     work = binary.parent
     variables = dict(assignment.split("=", 1) for assignment in shlex.split(env))
+    command = wasm_command(binary, variables) if wasm else [binary]
     try:
-        ran = subprocess.run([binary], cwd=work, input=expected(case, ".in", ""),
+        ran = subprocess.run(command, cwd=work, input=expected(case, ".in", ""),
                              env={**os.environ, **variables},
                              capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired:
         return Result(case, mode, env, False, f"timed out after {timeout}s")
-    got_status, got_err = status_name(ran.returncode), ANSI.sub("", ran.stderr)
+    code = -signal.SIGABRT if wasm and ran.returncode == WASM_TRAP else ran.returncode
+    got_status, got_err = status_name(code), ANSI.sub("", ran.stderr)
     want_out = expected(case, ".out")
     want_status = expected(case, ".status", "0").strip()
     want_err = expected(case, ".stderr", "")
@@ -157,8 +182,11 @@ def update(result: Result) -> None:
         status.write_text(produced[".status"])
 
 
-def collect(filters: list) -> list:
+def collect(filters: list, wasm: bool) -> list:
     cases = sorted(TESTS.rglob("*.yr"))
+    if wasm:
+        cases = [c for c in cases if c.relative_to(TESTS).parts[0] not in WASM_UNSUPPORTED
+                 and not c.with_suffix(".nowasm").exists()]
     if filters:
         cases = [c for c in cases if any(f in str(c.relative_to(TESTS)) for f in filters)]
     return cases
@@ -174,19 +202,20 @@ def main() -> None:
     p.add_argument("-l", "--list", action="store_true", help="list the cases and exit")
     p.add_argument("--update", action="store_true",
                    help="write the output of the failing runs as their expected .out/.status")
+    p.add_argument("--wasm", action="store_true", help=f"compile for {WASM_TRIPLE} and run under wasmtime")
     args = p.parse_args()
 
-    cases = collect(args.filters)
+    cases = collect(args.filters, args.wasm)
     if not cases:
         die(f"no case under {TESTS} matches {' '.join(args.filters)}")
     if args.list:
         print("\n".join(str(c.relative_to(TESTS)) for c in cases))
         return
     modes = args.mode or list(MODES)
-    say(f"{len(cases)} cases x {', '.join(modes)}")
+    say(f"{len(cases)} cases x {', '.join(modes)}{f' on {WASM_TRIPLE}' if args.wasm else ''}")
 
     with ThreadPoolExecutor(args.jobs) as pool:
-        futures = [pool.submit(run_case, c, m, args.timeout) for c in cases for m in modes]
+        futures = [pool.submit(run_case, c, m, args.timeout, args.wasm) for c in cases for m in modes]
         results = []
         for future in futures:
             for r in future.result():
