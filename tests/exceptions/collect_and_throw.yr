@@ -1,0 +1,69 @@
+use std::io;
+use core::exception;
+
+/*
+ * Lists allocated until the collector runs, one of them kept alive across the cycles, and an exception thrown ten
+ * frames down then caught: what a WebAssembly program needs of the collector and of the unwinder
+ */
+
+class Node {
+    pub let value: i64;
+    pub let next: (&Node)?;
+    pub self (value: i64, next: (&Node)?) with value = value, next = next {}
+}
+
+class Deep over Exception {
+    pub let depth: i32;
+    pub self (depth: i32) with depth = depth {}
+    impl std::stream::Streamable;
+}
+
+fn build (n: i64)-> (&Node)? {
+    let mut head: (&Node)? = none;
+    for i in 0i64 .. n {
+        head = (copy Node (i, head))?;
+    }
+
+    head
+}
+
+fn sum (head: (&Node)?)-> i64 {
+    let mut s = 0i64;
+    let mut cur = head;
+    loop {
+        if let Ok (n) = cur {
+            s += n.value;
+            cur = n.next;
+        } else break;
+    }
+
+    s
+}
+
+fn dive (n: i32, kept: (&Node)?)
+    throws Deep
+{
+    if n == 0 {
+        throw copy Deep (cast!i32 (sum (kept) % 1000i64));
+    }
+
+    let garbage = build (100i64);
+    dive (n - 1, kept);
+    println (sum (garbage));
+}
+
+fn main () {
+    let kept = build (1000i64);
+    let mut total = 0i64;
+    for _ in 0 .. 2000 {
+        total += sum (build (1000i64));
+    }
+
+    println ("total ", total, ", kept ", sum (kept));
+
+    {
+        dive (10, kept);
+    } catch {
+        d: &Deep => { println ("caught ", d.depth); }
+    }
+}
