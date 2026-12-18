@@ -1,0 +1,13 @@
+true false true
+make 0
+make 0
+make 0
+true false true
+make 1
+make 1
+make 1
+true true true
+make 2
+make 2
+make 2
+false false false

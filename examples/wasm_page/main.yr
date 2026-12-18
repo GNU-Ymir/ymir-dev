@@ -1,0 +1,104 @@
+use std::{io, conv, math};
+
+/**
+ * The region of the complex plane drawn, and the grid of characters it is drawn on
+ */
+class View {
+    pub let width : i32;
+    pub let height : i32;
+    pub let maxIter : i32;
+    pub let cx : f64;
+    pub let cy : f64;
+    pub let scale : f64;
+
+    pub self (width : i32, height : i32, maxIter : i32, cx : f64, cy : f64, scale : f64)
+        with width = width, height = height, maxIter = maxIter, cx = cx, cy = cy, scale = scale
+    {}
+}
+
+/**
+ * @returns: the iterations z = z² + c takes to leave the disk of radius 2, maxIter if it never does
+ */
+fn escape (re : f64, im : f64, maxIter : i32)-> i32 {
+    let mut x = 0.0;
+    let mut y = 0.0;
+    let mut i = 0;
+    while i < maxIter && x * x + y * y <= 4.0 {
+        let t = x * x - y * y + re;
+        y = 2.0 * x * y + im;
+        x = t;
+        i += 1;
+    }
+    i
+}
+
+/**
+ * @returns: the i-th argument as a T, or fallback when it is not given
+ * @throws: CastFailure when it is not a T
+ */
+fn arg {T} (args : [[c8]], i : usize, fallback : T)-> T
+    throws std::conv::CastFailure
+{
+    if args.len <= i { return fallback; }
+    args [i].to!T ()
+}
+
+/**
+ * Prints the view as text, the shade of a point escaping the set scaled to the escape times of the view
+ */
+fn render (v : &View) {
+    let shades = " .:-=+*#%";
+    let dmut counts = copy [0; cast!usize (v.width * v.height)];
+    let mut lo = v.maxIter;
+    let mut hi = 0;
+    let mut total = 0i64;
+    for row in 0 .. v.height {
+        for col in 0 .. v.width {
+            let re = v.cx + (cast!f64 (col) - cast!f64 (v.width) / 2.0) * v.scale;
+            let im = v.cy + (cast!f64 (row) - cast!f64 (v.height) / 2.0) * v.scale * 2.0;
+            let n = escape (re, im, v.maxIter);
+            counts [cast!usize (row * v.width + col)] = n;
+            total += cast!i64 (n);
+            if n < v.maxIter {
+                if n < lo { lo = n; }
+                if n > hi { hi = n; }
+            }
+        }
+    }
+
+    let span = log (cast!f64 (hi + 1)) - log (cast!f64 (lo + 1)) + 0.000000001;
+    let mut inside = 0;
+    for row in 0 .. v.height {
+        let dmut line = copy [' '; v.width];
+        for col in 0 .. v.width {
+            let n = counts [cast!usize (row * v.width + col)];
+            if n == v.maxIter {
+                inside += 1;
+                line [col] = '@';
+            } else {
+                let t = (log (cast!f64 (n + 1)) - log (cast!f64 (lo + 1))) / span;
+                line [col] = shades [cast!usize (cast!i32 (t * 8.99))];
+            }
+        }
+        println (line);
+    }
+    eprintln (v.width, "x", v.height, " points, ", inside, " inside the set, ", total, " iterations");
+}
+
+fn main (args : [[c8]])-> i32 {
+    {
+        let v = copy View (arg!i32 (args, 1us, 100),
+                           arg!i32 (args, 2us, 40),
+                           arg!i32 (args, 3us, 200),
+                           arg!f64 (args, 4us, -0.6),
+                           arg!f64 (args, 5us, 0.0),
+                           arg!f64 (args, 6us, 0.03));
+        render (v);
+        0
+    } catch {
+        e : &std::conv::CastFailure => {
+            eprintln ("bad argument: ", e);
+            1
+        }
+    }
+}

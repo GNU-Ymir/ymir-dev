@@ -1,0 +1,27 @@
+use std::io;
+use std::time;
+use std::concurrency;
+
+async worker (name : [c8], step : u64, n : i32) {
+    for i in 0 .. n {
+        await delay (millis (step));
+        println (name, " ", i);
+    }
+}
+
+async yielding (name : [c8], n : i32) {
+    for i in 0 .. n {
+        println (name, " ", i);
+        await;
+    }
+}
+
+fn main () {
+    let start = Instant::now ();
+    gather (worker ("a", 100u64, 3), worker ("b", 250u64, 1), worker ("c", 150u64, 1)).run ();
+
+    // one after the other they would take 700ms, interleaved about 300ms
+    println ("interleaved: ", (Instant::now () - start) < millis (500u64));
+
+    gather (yielding ("x", 3), yielding ("y", 2)).run ();
+}

@@ -1,0 +1,4 @@
+enum_records::Unit(m, 1)
+enum_records::Unit(km, 1000)
+km 1000
+(1, 0)

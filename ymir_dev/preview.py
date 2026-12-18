@@ -5,7 +5,7 @@ stages of its Dockerfile: the brokkr release its next version starts from (stage
 .github/scripts/stage0-version.sh and installed by gyllir) builds brokkr, which builds midgard.
 --full then builds both again with that pair (stage 2). target/ is laid out as the .deb:
 bin/brokkr (a driver running libexec/brokkr/brokkr on target/), include/ymir/<v> and
-lib/libgymidgard-*_<v>.a.
+lib/libgymidgard-*_<v>.a; --wasm adds the midgard of wasm32-wasip1 in lib/wasm32-wasip1/.
 """
 
 import argparse
@@ -15,10 +15,11 @@ import subprocess
 from pathlib import Path
 
 from . import start
-from .common import (LOGS, TARGET, WORK, die, load_config, rsync, run, save_config, say, short, toml_version,
-                     write_if_changed)
+from .common import (LOGS, TARGET, WASM_TRIPLE, WORK, die, load_config, rsync, run, save_config, say, short,
+                     toml_version, wasm_env, write_if_changed)
 
 MIDGARD = ("gymidgard_release", "gymidgard_debug", "gymidgard_tests")
+MIDGARD_WASM = ("gymidgard_wasm_release", "gymidgard_wasm_debug")
 
 # As the driver gyllir installs a brokkr release with: the std and the midgard of target/, unless
 # the command line names an -iprefix of its own.
@@ -39,29 +40,55 @@ def capture(cmd: list, cwd: Path) -> str:
 
 
 def stage0_version(bootstrap: Path) -> str:
-    """The brokkr release the next release of bootstrap is built from."""
+    """The compiler the next release of bootstrap is built from, `<name> <version>` of a [compiler]
+    table (a bare version, as an older stage0-version.sh prints, being a brokkr release)."""
     scripts = bootstrap / ".github" / "scripts"
     if not (scripts / "stage0-version.sh").exists():
         die(f"{bootstrap} has no .github/scripts/stage0-version.sh: check out a bootstrap holding brokkr and midgard")
     version = capture(["bash", scripts / "next-version.sh", "--patch-if-none"], cwd=bootstrap)
-    return capture(["bash", scripts / "stage0-version.sh", version], cwd=bootstrap)
+    stage0 = capture(["bash", scripts / "stage0-version.sh", version], cwd=bootstrap)
+    return stage0 if " " in stage0 else f"brokkr {stage0}"
+
+
+def stage0_compiler(stage0: str) -> str:
+    """The [compiler] table of gyllir.toml naming the compiler `<name> <version>`, as bootstrap's Dockerfile writes it."""
+    name, version = stage0.split()
+    return f'[compiler]\nname = "{name}"\nversion = "{version}"\n'
 
 
 def stage(bootstrap: Path) -> Path:
     """Copies the dev bootstrap into work/bootstrap, keeping the build caches of the last preview."""
     staged = WORK / "bootstrap"
-    rsync(bootstrap, staged, "/.git", "/.deps", "/.target", "/*.a", "/bin", "/ymirc.test", "/midgard_tests",
-          "/.ymir_*", "/.idea", "/gyllir.toml.override")
+    rsync(bootstrap, staged, "/.git", "/.deps", ".target", "/*.a", "/bin", "/ymirc.test", "/midgard_tests",
+          "/ymirc/libymirc.a", "/ymirc/ymirc.test", "/brokkr/bin", "/midgard/*.a", "/midgard/midgard_tests",
+          ".ymir_*", "/.idea", "gyllir.toml.override")
     return staged
 
 
-def build(staged: Path, compiler: str, targets: tuple, jobs: int, release: bool) -> None:
+def is_split(staged: Path) -> bool:
+    """True for a bootstrap whose ymirc and midgard are packages of their own, building in their folder."""
+    return (staged / "midgard" / "gyllir.toml").exists()
+
+
+def midgard_targets(staged: Path, *names: str) -> tuple:
+    return tuple(f"midgard.{n}" for n in names) if is_split(staged) else names
+
+
+def midgard_dir(staged: Path) -> Path:
+    return staged / "midgard" if is_split(staged) else staged
+
+
+def brokkr_bin(staged: Path) -> Path:
+    return (staged / "brokkr" / "bin" if is_split(staged) else staged / "bin") / "brokkr"
+
+
+def build(staged: Path, compiler: str, targets: tuple, jobs: int, release: bool, env: dict | None = None) -> None:
     """Builds targets of the staged bootstrap with compiler, a [compiler] table of gyllir.toml."""
     write_if_changed(staged / "gyllir.toml.override", compiler)
     for target in targets:
         say(f"building {target} (logs/{target}.log)")
         run([start.gyllir(), "build", target, "-j", str(jobs), *(["--release"] if release else [])],
-            cwd=staged, log=target)
+            cwd=staged, env=env, log=target)
 
 
 def target_compiler() -> str:
@@ -71,7 +98,7 @@ def target_compiler() -> str:
 def install_brokkr(staged: Path) -> None:
     binary = TARGET / "libexec" / "brokkr" / "brokkr"
     binary.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(staged / "bin" / "brokkr", binary)
+    shutil.copy2(brokkr_bin(staged), binary)
     driver = TARGET / "bin" / "brokkr"
     driver.parent.mkdir(parents=True, exist_ok=True)
     if driver.exists() and not driver.is_symlink() and driver.read_bytes()[:2] != b"#!":
@@ -84,7 +111,7 @@ def install_midgard(staged: Path, version: str) -> None:
     ms = short(version)
     (TARGET / "lib").mkdir(parents=True, exist_ok=True)
     for name in ("debug", "release", "tests"):
-        lib = staged / f"libgymidgard_{name}.a"
+        lib = midgard_dir(staged) / f"libgymidgard_{name}.a"
         if not lib.exists():
             die(f"gyllir build produced no {lib.name}")
         shutil.copy2(lib, TARGET / "lib" / f"libgymidgard-{name}_{ms}.a")
@@ -92,6 +119,25 @@ def install_midgard(staged: Path, version: str) -> None:
     inc.mkdir(parents=True, exist_ok=True)
     run(["rsync", "-a", "--delete", "--include=*/", "--include=*.yr", "--exclude=*", "--prune-empty-dirs",
          f"{staged / 'midgard' / 'midgard'}/", f"{inc}/"])
+
+
+def install_midgard_wasm(staged: Path, version: str) -> None:
+    """The midgards of WebAssembly in lib/<triple>, where brokkr searches them for that target."""
+    lib = TARGET / "lib" / WASM_TRIPLE
+    lib.mkdir(parents=True, exist_ok=True)
+    for name in ("debug", "release"):
+        built = midgard_dir(staged) / f"libgymidgard_wasm_{name}.a"
+        if not built.exists():
+            die(f"gyllir build produced no {built.name}")
+        shutil.copy2(built, lib / f"libgymidgard-{name}_{short(version)}.a")
+
+
+def build_midgard(staged: Path, version: str, jobs: int, wasm: bool) -> None:
+    build(staged, target_compiler(), midgard_targets(staged, *MIDGARD), jobs, release=False)
+    install_midgard(staged, version)
+    if wasm:
+        build(staged, target_compiler(), midgard_targets(staged, *MIDGARD_WASM), jobs, release=False, env=wasm_env())
+        install_midgard_wasm(staged, version)
 
 
 def check(staged: Path, jobs: int) -> None:
@@ -105,8 +151,8 @@ def check(staged: Path, jobs: int) -> None:
     run([tmp / "main"])
 
     say("check: midgard test suite")
-    build(staged, target_compiler(), ("midgard_tests",), jobs, release=False)
-    run(["./midgard_tests"], cwd=staged, log="midgard-tests")
+    build(staged, target_compiler(), midgard_targets(staged, "midgard_tests"), jobs, release=False)
+    run(["./midgard_tests"], cwd=midgard_dir(staged), log="midgard-tests")
     tail = (LOGS / "midgard-tests.log").read_bytes().replace(b"\0", b"").decode(errors="replace")
     print("\n".join(tail.splitlines()[-3:]))
 
@@ -117,6 +163,7 @@ def main() -> None:
     p.add_argument("--release", action="store_true", help="build brokkr in release (-O3), not debug")
     p.add_argument("--clean", action="store_true", help="start work/ and target/ over")
     p.add_argument("--no-midgard", action="store_true", help="rebuild brokkr only")
+    p.add_argument("--wasm", action="store_true", help=f"also build the midgard of {WASM_TRIPLE}, with the wasi-sdk of toolchain/wasm")
     p.add_argument("--check", action="store_true", help="then compile and run a hello world and midgard's tests")
     p.add_argument("-j", "--jobs", type=int, default=max(1, (os.cpu_count() or 2) - 1))
     args = p.parse_args()
@@ -137,13 +184,12 @@ def main() -> None:
     stage0 = stage0_version(bootstrap)
     staged = stage(bootstrap)
     version = toml_version(staged / "gyllir.toml")
-    say(f"dev bootstrap {version}, stage 0 brokkr {stage0}")
+    say(f"dev bootstrap {version}, stage 0 {stage0}")
 
-    build(staged, f'[compiler]\nversion = "{stage0}"\n', ("brokkr",), args.jobs, args.release)
+    build(staged, stage0_compiler(stage0), ("brokkr",), args.jobs, args.release)
     install_brokkr(staged)
     if not args.no_midgard:
-        build(staged, target_compiler(), MIDGARD, args.jobs, release=False)
-        install_midgard(staged, version)
+        build_midgard(staged, version, args.jobs, args.wasm)
     if args.full:
         if args.no_midgard and not (TARGET / "include" / "ymir" / short(version)).is_dir():
             die("--full builds brokkr against the midgard of target/: drop --no-midgard once")
@@ -151,8 +197,7 @@ def main() -> None:
         build(staged, target_compiler(), ("brokkr",), args.jobs, args.release)
         install_brokkr(staged)
         if not args.no_midgard:
-            build(staged, target_compiler(), MIDGARD, args.jobs, release=False)
-            install_midgard(staged, version)
+            build_midgard(staged, version, args.jobs, args.wasm)
 
     config["preview"] = {"version": version, "midgard": version, "stage0": stage0, "full": args.full}
     save_config(config)

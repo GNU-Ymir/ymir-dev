@@ -1,0 +1,23 @@
+use std::io;
+
+@data
+record Length {
+    let symbol: [c8];
+    let ratio: i32;
+}
+
+enum Unit : Length
+| Metre = Length ("m", 1)
+| Kilometre = Length ("km", 1000);
+
+enum Dir : (i32, i32)
+| East = (1, 0);
+
+fn main () {
+    println (Unit::Metre);
+    let u = Unit::Kilometre;
+    println (u);
+    let (s, r) = (expand u,);
+    println (s, " ", r);
+    println (Dir::East);
+}

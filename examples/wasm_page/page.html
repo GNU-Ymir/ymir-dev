@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ymir in the browser</title>
+<style>
+    :root { color-scheme: dark; --bg: #0d1117; --panel: #161b22; --line: #30363d; --fg: #e6edf3; --dim: #8b949e; --accent: #f0883e; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.4 system-ui, sans-serif; }
+    header { padding: 18px 24px 8px; }
+    h1 { margin: 0; font-size: 20px; font-weight: 600; }
+    h1 span { color: var(--accent); }
+    header p { margin: 4px 0 0; color: var(--dim); }
+    main { display: grid; grid-template-columns: 240px 1fr; gap: 16px; padding: 12px 24px 24px; }
+    form { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; align-self: start; }
+    label { display: block; margin-bottom: 10px; color: var(--dim); font-size: 12px; }
+    input { display: block; width: 100%; margin-top: 3px; padding: 5px 7px; background: var(--bg); color: var(--fg);
+            border: 1px solid var(--line); border-radius: 5px; font: 13px ui-monospace, monospace; }
+    .row { display: flex; gap: 8px; }
+    button { flex: 1; padding: 7px; border: 1px solid var(--line); border-radius: 5px; background: #21262d; color: var(--fg);
+             font: inherit; cursor: pointer; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #000; font-weight: 600; }
+    form p { margin: 12px 0 0; color: var(--dim); font-size: 12px; }
+    #screen { background: #010409; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; min-width: 0; }
+    #art { margin: 0; padding: 10px; font: 10px/1 ui-monospace, "DejaVu Sans Mono", monospace; cursor: zoom-in;
+           white-space: pre; user-select: none; }
+    #status { border-top: 1px solid var(--line); padding: 8px 12px; font: 12px ui-monospace, monospace; color: var(--dim);
+              display: flex; gap: 18px; flex-wrap: wrap; }
+    #status .err { color: #ff7b72; }
+    #status .ok { color: #7ee787; }
+    details { border-top: 1px solid var(--line); }
+    summary { padding: 8px 12px; cursor: pointer; color: var(--dim); font: 12px ui-monospace, monospace; }
+    #source { margin: 0; padding: 0 12px 12px; font: 12px/1.45 ui-monospace, monospace; color: var(--fg); overflow-x: auto; }
+</style>
+</head>
+<body>
+<header>
+    <h1><span>Ymir</span> → WebAssembly</h1>
+    <p>A Ymir program compiled by brokkr for wasm32-wasip1, running in this page through a small WASI shim.</p>
+</header>
+<main>
+    <form id="controls">
+        <label>width (columns)<input name="w" value="160"></label>
+        <label>height (rows)<input name="h" value="56"></label>
+        <label>max iterations<input name="iter" value="300"></label>
+        <label>center, real part<input name="cx" value="-0.6"></label>
+        <label>center, imaginary part<input name="cy" value="0"></label>
+        <label>scale (per column)<input name="scale" value="0.0175"></label>
+        <div class="row">
+            <button class="primary" type="submit">Render</button>
+            <button type="button" id="reset">Reset</button>
+        </div>
+        <p>Click the picture to zoom in, shift-click to zoom out. Type a value that is not a number to see the
+           program catch its <code>CastFailure</code>.</p>
+    </form>
+    <section id="screen">
+        <pre id="art"></pre>
+        <div id="status">loading main.wasm…</div>
+        <details><summary>main.yr</summary><pre id="source"></pre></details>
+    </section>
+</main>
+<script type="module">
+/* WASI */
+
+const form = document.getElementById ("controls");
+const art = document.getElementById ("art");
+const status = document.getElementById ("status");
+const defaults = Object.fromEntries (new FormData (form));
+for (const [k, v] of new URLSearchParams (location.search)) if (form [k]) form [k].value = v;
+const colors = { " ": "#0b1a3a", ".": "#123a7a", ":": "#1a5fb4", "-": "#2a8fd6", "=": "#3fc1e0",
+                 "+": "#8fe3c0", "*": "#f5e17a", "#": "#f8a54a", "%": "#ff6b3d", "@": "#3b2470" };
+
+const module = await WebAssembly.compile (Uint8Array.from (atob (WASM), c => c.charCodeAt (0)));
+
+function escape (s) { return s.replace (/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }) [c]); }
+
+// Wraps each run of a character in a span of its color
+function paint (text) {
+    return text.replace (/( +|\.+|:+|-+|=+|\++|\*+|#+|%+|@+)/g,
+                         run => `<span style="color:${colors [run [0]]}">${escape (run)}</span>`);
+}
+
+// The width of a character of the picture, over its font size
+const ratio = (() => {
+    const probe = document.createElement ("span");
+    probe.textContent = "M".repeat (100);
+    art.append (probe);
+    const r = probe.getBoundingClientRect ().width / 100 / parseFloat (getComputedStyle (art).fontSize);
+    probe.remove ();
+    return r;
+}) ();
+
+function fit (columns) {
+    const width = art.parentElement.clientWidth - 20;
+    art.style.fontSize = `${Math.max (4, Math.min (16, width / (columns * ratio)))}px`;
+    art.style.lineHeight = String (2 * ratio);
+}
+
+async function render () {
+    const p = Object.fromEntries (new FormData (form));
+    const args = ["main", p.w, p.h, p.iter, p.cx, p.cy, p.scale];
+    let out = "", err = "";
+    const wasi = new Wasi ({ args, stdout: s => out += s, stderr: s => err += s });
+    const started = performance.now ();
+    let code;
+    try {
+        code = wasi.start (await WebAssembly.instantiate (module, wasi.imports));
+    } catch (e) {
+        code = "trap";
+        err += String (e);
+    }
+    const ms = (performance.now () - started).toFixed (1);
+    fit (parseInt (p.w) || 80);
+    art.innerHTML = paint (out);
+    status.innerHTML = `<span class="${code === 0 ? "ok" : "err"}">exit ${code}</span><span>${ms} ms</span>`
+                     + `<span class="${code === 0 ? "" : "err"}">${escape (err.trim ())}</span>`
+                     + `<span>main ${args.slice (1).map (escape).join (" ")}</span>`;
+}
+
+art.addEventListener ("click", e => {
+    const p = Object.fromEntries (new FormData (form));
+    const [w, h, cx, cy, scale] = [+p.w, +p.h, +p.cx, +p.cy, +p.scale];
+    if ([w, h, cx, cy, scale].some (Number.isNaN)) return;
+    const box = art.getBoundingClientRect (), size = parseFloat (art.style.fontSize);
+    const col = Math.floor ((e.clientX - box.left - 10) / (size * ratio));
+    const row = Math.floor ((e.clientY - box.top - 10) / (size * 2 * ratio));
+    form.cx.value = String (cx + (col - w / 2) * scale);
+    form.cy.value = String (cy + (row - h / 2) * scale * 2);
+    form.scale.value = String (e.shiftKey ? scale * 2 : scale / 2);
+    render ();
+});
+
+form.addEventListener ("submit", e => { e.preventDefault (); render (); });
+document.getElementById ("reset").addEventListener ("click", () => {
+    for (const [k, v] of Object.entries (defaults)) form [k].value = v;
+    render ();
+});
+window.addEventListener ("resize", () => fit (parseInt (form.w.value) || 80));
+
+document.getElementById ("source").textContent = SOURCE;
+render ();
+</script>
+</body>
+</html>

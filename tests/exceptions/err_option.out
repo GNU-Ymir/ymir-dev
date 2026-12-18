@@ -1,0 +1,12 @@
+ok 10
+wide 1
+Ok(10)
+ok 20
+wide oops 2
+Ok(20)
+oops 3
+wide 3
+Err(Oops (3))
+ok 40
+wide oops 4
+Ok(40)

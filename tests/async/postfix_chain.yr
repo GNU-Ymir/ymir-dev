@@ -1,0 +1,51 @@
+use std::io;
+
+class Missing over Exception {
+    pub self () {}
+}
+
+fn get (x : i32)-> [i32]
+    throws Missing
+{
+    if x == 0 throw copy Missing ();
+    copy [x, x * 2]
+}
+
+async load (x : i32)-> ([i32] throws Missing)? {
+    get (x)?
+}
+
+async pairs (x : i32)-> [[i32]] {
+    copy [copy [x], copy [x + 1]]
+}
+
+async firstCopied (x : i32)-> [i32] {
+    let dmut c = pairs (x).await [1].dcopy;
+    c [0] = 0;
+    c
+}
+
+async loaded (x : i32)-> ([i32] throws Missing)? {
+    load (x).await
+}
+
+fn second (x : i32)-> i32
+    throws Missing
+{
+    loaded (x).run ().try [1]
+}
+
+fn main () {
+    println (firstCopied (4).run ());
+    {
+        println (second (3));
+        println (second (0));
+    } catch {
+        _ : &Missing => println ("missing");
+    }
+
+    let a = copy [1, 2];
+    let dmut b = a.copy;
+    b [0] = 9;
+    println (a, " ", b);
+}

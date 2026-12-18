@@ -3,7 +3,8 @@
 One per repository:
   - yruntime: a branch declaring the midgard that gyc bundles, built with that gyc;
   - gymir:    YMIR_VERSION releasing that gyc and bundling the yruntime branch above;
-  - CD_suite: the bootstrap chain stages of the gyc releases it does not list yet.
+  - CD_suite: the bootstrap chain stages of the gyc releases it does not list yet;
+  - brokkr:   YMIR_VERSION and gyllir.toml building the next brokkr with that gyc.
 Bootstrap is the source of truth: what is released and what compiles it are read from its default
 branch, then every value is asked with that as default. Its YMIR_VERSION can first be edited here:
 a change opens a bootstrap pull request and stops, to run again once it is merged.
@@ -147,6 +148,19 @@ def std_version(toml: str) -> str:
     return ""
 
 
+def set_table_version(toml: str, table: str, version: str) -> str:
+    """The `version` of a [table] set to version, the table being named as its header."""
+    lines, section, done = toml.splitlines(keepends=True), None, False
+    for i, line in enumerate(lines):
+        if m := re.match(r"^\[(.+)\]", line):
+            section = m.group(1)
+        elif section == table and not done and re.match(r"^version\s*=", line):
+            lines[i], done = re.sub(r'"[^"]*"', f'"{version}"', line, count=1), True
+    if not done:
+        die(f"gyllir.toml has no [{table}] version")
+    return "".join(lines)
+
+
 def next_patch(version: str) -> str:
     major, minor, patch = key(version)[:3]
     return f"{major}.{minor}.{patch + 1}"
@@ -231,7 +245,7 @@ def bump_bootstrap(tty, dry_run: bool, bootstrap: Repo, gymir: Repo, yruntime: R
 # The release
 # ---------------------------------------------------------------------------------------------
 
-def prepare(tty, dry_run: bool, gymir: Repo, bootstrap: Repo, yruntime: Repo, cd_suite: Repo) -> None:
+def prepare(tty, dry_run: bool, gymir: Repo, bootstrap: Repo, yruntime: Repo, cd_suite: Repo, brokkr: Repo) -> None:
     # The versions
     b_toml = bootstrap.at_default("gyllir.toml")
     b_version = bootstrap.at_default("YMIR_VERSION")
@@ -281,8 +295,18 @@ def prepare(tty, dry_run: bool, gymir: Repo, bootstrap: Repo, yruntime: Repo, cd
     gyc_key = ask(tty, "gymir work item", "", re.compile(r"^GYC-\d+$"))
     mid_key = ask(tty, "yruntime work item", "", re.compile(r"^MID-\d+$"))
     cd_key = ask(tty, "CD_suite work item (empty for none)", "", re.compile(r"^([A-Z]+-\d+)?$"))
+    brokkr_key = ask(tty, "brokkr work item (empty for none)", "", re.compile(r"^(BIFRO-\d+)?$"))
+    brokkr_version = ""
+    if brokkr_key:
+        current = package_version(brokkr.at_default("gyllir.toml"))
+        brokkr_version = ask(tty, "brokkr to release", next_patch(current) if current in brokkr.releases else current)
+        if brokkr_version in brokkr.releases:
+            die(f"brokkr already has a release {brokkr_version}")
 
     gymir_branch = f"{gyc_key}-prepare-{gyc}"
+    brokkr_branch = f"{brokkr_key}-prepare-{brokkr_version}"
+    if brokkr_key and brokkr.has_branch(brokkr_branch):
+        die(f"{brokkr.slug} already has a branch {brokkr_branch}")
     midgard_branch = f"{mid_key}-compile-from-{major}.{minor}"
     for repo, branch in ((gymir, gymir_branch), (yruntime, midgard_branch)):
         if repo.has_branch(branch):
@@ -308,6 +332,17 @@ def prepare(tty, dry_run: bool, gymir: Repo, bootstrap: Repo, yruntime: Repo, cd
     if gymir.dirty():
         gymir.commit(f"chore: prepare {gyc}")
 
+    if brokkr_key:
+        for name, value in (("GYC_VERSION", gyc), ("GCC_VERSION", gcc), ("GYLLIR_VERSION", gyllir),
+                            ("MIDGARD_VERSION", midgard)):
+            set_setting(brokkr.path / "YMIR_VERSION", name, value)
+        toml = brokkr.path / "gyllir.toml"
+        text = set_package_version(toml.read_text(), brokkr_version)
+        for table, version in (("compiler", gyc), ("std", midgard), ("dependencies.ymirc", gyc)):
+            text = set_table_version(text, table, version)
+        toml.write_text(text)
+        brokkr.commit(f"chore: prepare {brokkr_version}, built with gyc {gyc}")
+
     tags = (line.rsplit("refs/tags/", 1)[-1] for line in git(cd_suite.path, "ls-remote", "--tags", "--refs", GYLLIR_REPO).splitlines())
     gyllirs = sorted((t for t in tags if SEMVER.match(t)), key=key)
     deb = cd_suite.path / "amd64" / "deb"
@@ -330,6 +365,8 @@ def prepare(tty, dry_run: bool, gymir: Repo, bootstrap: Repo, yruntime: Repo, cd
     gymir.show(gymir_branch)
     if cd_versions:
         cd_suite.show(cd_branch)
+    if brokkr_key:
+        brokkr.show(brokkr_branch)
     print()
 
     if dry_run:
@@ -367,6 +404,13 @@ def prepare(tty, dry_run: bool, gymir: Repo, bootstrap: Repo, yruntime: Repo, cd
 | `GYLLIR_VERSION` | {gyllir} |
 | `MIDGARD_BRANCH` | {midgard_link}, midgard {midgard} |""")
 
+    if brokkr_key and brokkr.has_commits():
+        brokkr.open_pr(brokkr_branch, f"[{brokkr_key}][chore] Prepare {brokkr_version}", f"""Releases brokkr {brokkr_version}.
+
+Built with gyc {gyc} against ymirc {gyc} and midgard {midgard}, none of them released before gymir's {gyc}
+release. Once it is out, `gyllir update ymirc` and `gyllir update std` refresh `gyllir.lock`, then dispatch
+the *Release* workflow.""")
+
     if cd_versions:
         cd_suite.open_pr(cd_branch, f"{f'[{cd_key}] ' if cd_key else ''}Extend the bootstrap chain to {cd_versions[-1]}",
                          f"Adds {human_join(cd_versions)} to the bootstrap chain.")
@@ -386,10 +430,11 @@ def main() -> None:
 
     try:
         with tempfile.TemporaryDirectory(prefix="prepare-release.") as work, open("/dev/tty") as tty:
-            print(f"Cloning gymir, bootstrap, yruntime and CD_suite in {work}...", flush=True)
-            gymir, bootstrap, yruntime, cd_suite = (Repo(Path(work), n) for n in ("gymir", "bootstrap", "yruntime", "CD_suite"))
+            print(f"Cloning gymir, bootstrap, yruntime, CD_suite and brokkr in {work}...", flush=True)
+            gymir, bootstrap, yruntime, cd_suite, brokkr = (
+                Repo(Path(work), n) for n in ("gymir", "bootstrap", "yruntime", "CD_suite", "brokkr"))
             if not bump_bootstrap(tty, args.dry_run, bootstrap, gymir, yruntime):
-                prepare(tty, args.dry_run, gymir, bootstrap, yruntime, cd_suite)
+                prepare(tty, args.dry_run, gymir, bootstrap, yruntime, cd_suite, brokkr)
     except KeyboardInterrupt:
         print(file=sys.stderr)
         sys.exit(130)

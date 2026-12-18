@@ -1,0 +1,44 @@
+use std::io;
+
+@data
+record Number { let value: i32; }
+
+@data
+record Name { let name: [c8]; }
+
+union Token
+| Number
+| Name;
+
+class Shape {
+    pub self () {}
+}
+
+class Square over Shape {
+    pub self () {}
+}
+
+class Circle {
+    pub self () {}
+}
+
+union Figure
+| Shape
+| Square
+| Circle;
+
+fn make (i: i32)-> &Figure {
+    println ("make ", i);
+    if (i == 0) return copy Shape ();
+    if (i == 1) return copy Square ();
+    copy Circle ()
+}
+
+fn main () {
+    let t: Token = Name (name-> "x");
+    println (t of Name, " ", t of Number, " ", t !of Number);
+
+    for i in 0 .. 3 {
+        println (make (i) of Shape, " ", make (i) of Square, " ", make (i) !of Circle);
+    }
+}

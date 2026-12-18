@@ -1,0 +1,38 @@
+use std::io;
+
+class Oops over Exception {
+    pub let code : i32;
+    pub self (code : i32) with code = code {}
+
+    impl std::stream::Streamable {
+        pub over toStream (self, dmut stream : &std::stream::StringStream)-> void {
+            stream:.write ("Oops (", self.code, ")");
+        }
+    }
+}
+
+fn check (i : i32)-> (i32 throws Oops)? {
+    let e = Err (copy Oops (i));
+    if i % 3 == 0 { return e; }
+    Ok (i * 10)
+}
+
+fn wide (i : i32)-> (f80 throws Oops)? {
+    if i % 2 == 0 { Err (copy Oops (i)) } else { Ok (cast!f80 (i)) }
+}
+
+fn main () {
+    for i in 1 .. 5 {
+        match check (i) {
+            Ok (x)  => println ("ok ", x)
+            Err (o) => println ("oops ", o.code)
+        }
+
+        match wide (i) {
+            Ok (x)  => println ("wide ", cast!i32 (x))
+            Err (o) => println ("wide oops ", o.code)
+        }
+
+        println (check (i));
+    }
+}
