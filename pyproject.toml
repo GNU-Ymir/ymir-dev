@@ -11,7 +11,6 @@ preview = "ymir_dev.preview:main"
 tests = "ymir_dev.tests:main"
 exec = "ymir_dev.exec_:main"
 ymirc = "ymir_dev.exec_:main"
-prepare-release = "ymir_dev.release:main"
 bench = "ymir_dev.bench:main"
 install-emacs = "ymir_dev.emacs:main"
 
