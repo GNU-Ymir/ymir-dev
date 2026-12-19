@@ -1,7 +1,7 @@
 in __lib__;
 
 use std::io;
-use std::time::instant;
+use std::time;
 use std::conv;
 
 fn runBench(work: dg ()-> void) {

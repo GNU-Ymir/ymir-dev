@@ -1,7 +1,7 @@
 in __lib__;
 
 use std::io;
-use std::time::instant;
+use std::time;
 use std::algorithm::sorting;
 
 fn runBench(work: dg ()-> void) {
@@ -32,7 +32,7 @@ fn main () {
             i += 1us;
         }
 
-        let dmut sorted = sorting::sort(alias a, |x, y| => { x < y });
+        let sorted = sorting::sort(alias a, |x, y| => { x < y });
         sink[0] = sorted[0];
     };
 

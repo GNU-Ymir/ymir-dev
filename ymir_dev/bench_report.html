@@ -16,9 +16,10 @@
   --ring: rgba(11,11,11,0.10);
   --hover: rgba(11,11,11,0.04);
   --s-ymirc: #2a78d6;
-  --s-gyc: #eb6834;
+  --s-brokkr: #eb6834;
   --s-py: #1baf7a;
   --s-cpp: #6f6e69;
+  --s-rust: #8a5cd6;
   --faster: #2a78d6;
   --slower: #e34948;
   --noisy: #b9b8b0;
@@ -40,9 +41,10 @@
     --ring: rgba(255,255,255,0.10);
     --hover: rgba(255,255,255,0.05);
     --s-ymirc: #3987e5;
-    --s-gyc: #d95926;
+    --s-brokkr: #d95926;
     --s-py: #199e70;
     --s-cpp: #a3a29a;
+    --s-rust: #9d74e6;
     --faster: #3987e5;
     --slower: #e66767;
     --noisy: #55554f;
@@ -62,9 +64,10 @@
   --ring: rgba(255,255,255,0.10);
   --hover: rgba(255,255,255,0.05);
   --s-ymirc: #3987e5;
-  --s-gyc: #d95926;
+  --s-brokkr: #d95926;
   --s-py: #199e70;
   --s-cpp: #a3a29a;
+  --s-rust: #9d74e6;
   --faster: #3987e5;
   --slower: #e66767;
   --noisy: #55554f;
@@ -194,7 +197,7 @@ td.missing { color: var(--muted); }
 <div class="wrap">
   <header>
     <div class="eyebrow" id="eyebrow"></div>
-    <h1>ymirc <span class="vs">vs</span> <span id="h1-gyc"></span></h1>
+    <h1>ymirc <span class="vs">vs</span> <span id="h1-brokkr"></span></h1>
     <p class="lede" id="lede"></p>
     <div class="meta" id="meta"></div>
   </header>
@@ -213,11 +216,11 @@ td.missing { color: var(--muted); }
   </section>
 
   <section class="card">
-    <h2>All four, benchmark by benchmark</h2>
+    <h2>Every language, benchmark by benchmark</h2>
     <p class="desc">Median time in ms. Each panel has its own linear scale starting at zero, so compare bars within a panel. Python is often far slower, which flattens the other bars. Hide it to compare the compiled languages.</p>
     <div class="controls">
       <div class="seg" role="group" aria-label="Languages shown">
-        <button type="button" id="grp-all" aria-pressed="true">All four</button>
+        <button type="button" id="grp-all" aria-pressed="true">All</button>
         <button type="button" id="grp-compiled" aria-pressed="false">Compiled only</button>
       </div>
       <div class="legend" aria-hidden="true" id="legend3"></div>
@@ -248,13 +251,15 @@ td.missing { color: var(--muted); }
 const REPORT = /*__REPORT__*/null;
 
 const SVGNS = "http://www.w3.org/2000/svg";
-const KEYS = ["ymirc", "gyc", "cpp", "python"];
+// A report written before a language was added has no series for it
+const KEYS = ["ymirc", "brokkr", "cpp", "rust", "python"].filter(k => REPORT.series[k]);
 const LABEL = k => REPORT.series[k].label;
 const PLOTTED = [
   {key: "ymirc", color: "--s-ymirc", shape: "circle"},
-  {key: "gyc", color: "--s-gyc", shape: "square"},
+  {key: "brokkr", color: "--s-brokkr", shape: "square"},
+  {key: "rust", color: "--s-rust", shape: "triangle"},
   {key: "python", color: "--s-py", shape: "diamond"},
-];
+].filter(s => REPORT.series[s.key]);
 const BENCHES = REPORT.benches.map(b => b.name);
 const INFO = Object.fromEntries(REPORT.benches.map(b => [b.name, b]));
 const NOISY = new Set(REPORT.benches.filter(b => b.noisy).map(b => b.name));
@@ -262,7 +267,7 @@ const NOISY = new Set(REPORT.benches.filter(b => b.noisy).map(b => b.name));
 const res = (b, k) => INFO[b].results[k];
 const med = (b, k) => (res(b, k) ? res(b, k).median : null);
 const has = (b, ...ks) => ks.every(k => med(b, k) !== null);
-const speedup = b => med(b, "gyc") / med(b, "ymirc");
+const speedup = b => med(b, "brokkr") / med(b, "ymirc");
 const fmtX = v => (v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2)) + "×";
 const fmtMs = v => (v >= 100 ? v.toFixed(1) : v >= 10 ? v.toFixed(2) : v.toFixed(3));
 const tickX = v => String(v) + "×";
@@ -308,6 +313,7 @@ function shape(kind, cx, cy, fill, parent) {
   const common = {fill: `var(${fill})`, stroke: "var(--surface)", "stroke-width": 2};
   if (kind === "circle") return el("circle", {cx, cy, r: 5.5, ...common}, parent);
   if (kind === "square") return el("rect", {x: cx - 5, y: cy - 5, width: 10, height: 10, ...common}, parent);
+  if (kind === "triangle") return el("path", {d: `M${cx} ${cy - 6.5}L${cx + 6.5} ${cy + 5}L${cx - 6.5} ${cy + 5}Z`, ...common}, parent);
   return el("path", {d: `M${cx} ${cy - 6.5}L${cx + 6.5} ${cy}L${cx} ${cy + 6.5}L${cx - 6.5} ${cy}Z`, ...common}, parent);
 }
 
@@ -355,8 +361,8 @@ function labelWidth(w) { return w < 480 ? 118 : 138; }
 function drawSpeedup() {
   const host = document.getElementById("speedup");
   host.replaceChildren();
-  const both = BENCHES.filter(b => has(b, "ymirc", "gyc"));
-  if (!both.length) { html("p", "empty", `No benchmark has results for both ymirc and ${LABEL("gyc")}.`, host); return; }
+  const both = BENCHES.filter(b => has(b, "ymirc", "brokkr"));
+  if (!both.length) { html("p", "empty", `No benchmark has results for both ymirc and ${LABEL("brokkr")}.`, host); return; }
   const tip = makeTip(host);
   const W = host.clientWidth;
   const rowH = 30, top = 8, axisH = 26;
@@ -368,7 +374,7 @@ function drawSpeedup() {
   const lw = labelWidth(W), right = 52;
   const x = logScale(d0, d1, lw, W - right);
   const svg = el("svg", {viewBox: `0 0 ${W} ${H}`, height: H, role: "img",
-    "aria-label": `Bar chart of ymirc speedup over ${LABEL("gyc")} per benchmark. The table below has every value.`});
+    "aria-label": `Bar chart of ymirc speedup over ${LABEL("brokkr")} per benchmark. The table below has every value.`});
   host.prepend(svg);
 
   const plotBottom = top + order.length * rowH + 4;
@@ -389,7 +395,7 @@ function drawSpeedup() {
     const s = speedup(b);
     const noisy = NOISY.has(b);
     const g = el("g", {class: "row", tabindex: 0,
-      "aria-label": `${b}: ymirc ${fmtX(s)} ${s >= 1 ? "faster" : "slower"} than ${LABEL("gyc")}${noisy ? ", noisy" : ""}`}, svg);
+      "aria-label": `${b}: ymirc ${fmtX(s)} ${s >= 1 ? "faster" : "slower"} than ${LABEL("brokkr")}${noisy ? ", noisy" : ""}`}, svg);
     el("rect", {class: "band", x: 0, y, width: W, height: rowH, rx: 4}, g);
     el("text", {x: 6, y: y + rowH / 2 + 4, class: "rowlabel"}, g).textContent = b;
     const bh = 14, by = y + (rowH - bh) / 2;
@@ -404,7 +410,7 @@ function drawSpeedup() {
     bindRow(g, tip, host, b, [
       {value: fmtX(s), name: s >= 1 ? "ymirc faster" : "ymirc slower", color: noisy ? "--noisy" : s >= 1 ? "--faster" : "--slower"},
       {value: fmtMs(med(b, "ymirc")) + " ms", name: LABEL("ymirc"), color: "--s-ymirc"},
-      {value: fmtMs(med(b, "gyc")) + " ms", name: LABEL("gyc"), color: "--s-gyc"},
+      {value: fmtMs(med(b, "brokkr")) + " ms", name: LABEL("brokkr"), color: "--s-brokkr"},
     ]);
   });
 }
@@ -448,8 +454,8 @@ function drawVsCpp() {
     el("rect", {class: "band", x: 0, y, width: W, height: rowH, rx: 4}, g);
     el("text", {x: 6, y: cy + 4, class: "rowlabel"}, g).textContent = b;
     if (noisy) el("text", {x: 6 + b.length * 7.3 + 4, y: cy + 4, class: "note"}, g).textContent = "*";
-    if (has(b, "ymirc", "gyc")) {
-      el("line", {x1: x(rel(b, "ymirc")), x2: x(rel(b, "gyc")), y1: cy, y2: cy, stroke: "var(--axis)", "stroke-width": 2, "stroke-linecap": "round"}, g);
+    if (has(b, "ymirc", "brokkr")) {
+      el("line", {x1: x(rel(b, "ymirc")), x2: x(rel(b, "brokkr")), y1: cy, y2: cy, stroke: "var(--axis)", "stroke-width": 2, "stroke-linecap": "round"}, g);
     }
     // Python first so the Ymir pair sits on top.
     for (const s of [...present].reverse()) shape(s.shape, x(rel(b, s.key)), cy, s.color, g);
@@ -464,8 +470,9 @@ function drawLegend2() {
   const host = document.getElementById("legend2");
   const svgs = {
     circle: '<circle cx="6" cy="6" r="5" fill="var(--s-ymirc)"/>',
-    square: '<rect x="1.5" y="1.5" width="9" height="9" fill="var(--s-gyc)"/>',
+    square: '<rect x="1.5" y="1.5" width="9" height="9" fill="var(--s-brokkr)"/>',
     diamond: '<path d="M6 0.5 L11.5 6 L6 11.5 L0.5 6Z" fill="var(--s-py)"/>',
+    triangle: '<path d="M6 0.5 L11.5 10.5 L0.5 10.5Z" fill="var(--s-rust)"/>',
   };
   for (const s of PLOTTED) {
     const span = html("span", "", undefined, host);
@@ -483,17 +490,17 @@ function list(names) {
 }
 
 function drawTiles() {
-  const stable = BENCHES.filter(b => has(b, "ymirc", "gyc") && !NOISY.has(b));
+  const stable = BENCHES.filter(b => has(b, "ymirc", "brokkr") && !NOISY.has(b));
   const host = document.getElementById("tiles");
   if (!stable.length) { host.hidden = true; return; }
   const geo = Math.exp(stable.reduce((a, b) => a + Math.log(speedup(b)), 0) / stable.length);
   const byGain = [...stable].sort((a, b) => speedup(b) - speedup(a));
   const faster = byGain.filter(b => speedup(b) >= 1.1);
   const slower = byGain.filter(b => speedup(b) <= 1 / 1.1).reverse();
-  const left = BENCHES.filter(b => has(b, "ymirc", "gyc") && NOISY.has(b));
+  const left = BENCHES.filter(b => has(b, "ymirc", "brokkr") && NOISY.has(b));
   const best = byGain[0];
   const tiles = [
-    {label: `Geomean speedup over ${LABEL("gyc")}`, value: fmtX(geo),
+    {label: `Geomean speedup over ${LABEL("brokkr")}`, value: fmtX(geo),
      sub: `${stable.length} stable benchmarks` + (left.length ? `; ${left.join(" and ")} left out as noisy` : "")},
     {label: "Largest gain", value: fmtX(speedup(best)),
      sub: best + (byGain.length > 1 ? `, then ${byGain[1]} at ${fmtX(speedup(byGain[1]))}` : "")},
@@ -511,7 +518,8 @@ function drawTiles() {
 function drawTable() {
   const tbl = document.getElementById("tbl");
   const thead = tbl.createTHead().insertRow();
-  for (const h of ["Benchmark", ...KEYS.map(LABEL), `${LABEL("gyc")} ÷ ymirc`, "ymirc ÷ C++", "ymirc ÷ Python"]) html("th", "", h, thead);
+  const versus = ["cpp", "rust", "python"].filter(k => REPORT.series[k]);
+  for (const h of ["Benchmark", ...KEYS.map(LABEL), `${LABEL("brokkr")} ÷ ymirc`, ...versus.map(k => `ymirc ÷ ${LABEL(k)}`)]) html("th", "", h, thead);
   const body = tbl.createTBody();
   for (const b of BENCHES) {
     const tr = body.insertRow();
@@ -529,25 +537,24 @@ function drawTable() {
       for (const [m, v] of Object.entries(r.metrics || {})) html("span", "iqr", `${m.replaceAll("_", " ")} ${+v.toPrecision(4)}`, td);
     }
     const r = tr.insertCell();
-    if (has(b, "ymirc", "gyc")) {
+    if (has(b, "ymirc", "brokkr")) {
       r.textContent = fmtX(speedup(b));
       if (!NOISY.has(b) && speedup(b) >= 1.1) r.className = "ratio-up";
     } else r.textContent = "—";
-    tr.insertCell().textContent = has(b, "ymirc", "cpp") ? fmtX(med(b, "ymirc") / med(b, "cpp")) : "—";
-    tr.insertCell().textContent = has(b, "ymirc", "python") ? fmtX(med(b, "ymirc") / med(b, "python")) : "—";
+    for (const k of versus) tr.insertCell().textContent = has(b, "ymirc", k) ? fmtX(med(b, "ymirc") / med(b, k)) : "—";
   }
 }
 
 function drawHeader() {
   const R = REPORT;
   document.getElementById("eyebrow").textContent = `ymir-dev bench · ${R.date}`;
-  document.getElementById("h1-gyc").textContent = LABEL("gyc");
+  document.getElementById("h1-brokkr").textContent = LABEL("brokkr");
   document.getElementById("lede").textContent =
-    `${BENCHES.length} micro-benchmarks, each compiled with the ymirc dev preview and ${LABEL("gyc")}, ` +
-    "with C++ and Python run alongside for reference.";
-  document.getElementById("speedup-title").textContent = `How much faster ymirc is than ${LABEL("gyc")}`;
+    `${BENCHES.length} micro-benchmarks, each compiled with the ymirc dev preview and ${LABEL("brokkr")}, ` +
+    `with ${KEYS.filter(k => k !== "ymirc" && k !== "brokkr").map(LABEL).join(", ").replace(/, ([^,]*)$/, " and $1")} run alongside for reference.`;
+  document.getElementById("speedup-title").textContent = `How much faster ymirc is than ${LABEL("brokkr")}`;
   document.getElementById("speedup-desc").textContent =
-    `Median time with ${LABEL("gyc")} ÷ median time with ymirc, on a log scale. Past 1× means ymirc is faster. ` +
+    `Median time with ${LABEL("brokkr")} ÷ median time with ymirc, on a log scale. Past 1× means ymirc is faster. ` +
     "Grey rows had unstable timings across rounds, so their ratios aren't reliable.";
   document.getElementById("table-desc").textContent =
     `Median in ms, with the p25–p75 range of the ${R.rounds * R.reps} samples below it. A dash means that build or run failed.`;
@@ -565,8 +572,9 @@ function drawHeader() {
   const pin = single + multi;
   const items = [
     `Each program does ${R.warmup} warmup iterations, then prints ${R.reps} timed ones. Every benchmark ran ${R.rounds} times, ` +
-      "interleaved, with the ymirc/gyc order flipped on each round.",
-    `Both Ymir builds used ${R.opt}. C++ was built with ${R.series.cpp.version}.`,
+      "interleaved, with the ymirc/brokkr order flipped on each round.",
+    `Both Ymir builds used ${R.opt}. C++ was built with ${R.series.cpp.version}` +
+      (R.series.rust ? `, Rust with ${R.series.rust.version}.` : "."),
     pin,
     R.rounds > 1
       ? `A benchmark is marked noisy when the medians of its rounds differ by more than ${Math.round((R.noisy_ratio - 1) * 100)}% ` +
@@ -583,10 +591,11 @@ function drawHeader() {
 
 const GROUP = [
   {key: "ymirc", color: "--s-ymirc"},
-  {key: "gyc", color: "--s-gyc"},
+  {key: "brokkr", color: "--s-brokkr"},
   {key: "cpp", color: "--s-cpp"},
+  {key: "rust", color: "--s-rust"},
   {key: "python", color: "--s-py"},
-];
+].filter(s => REPORT.series[s.key]);
 let groupWithPython = true;
 
 function drawGroups() {

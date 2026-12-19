@@ -1,13 +1,12 @@
-"""uv run bench: times bench/ with ymirc, an installed gyc, g++ and Python, and writes an HTML report.
+"""uv run bench: times bench/ with ymirc, an installed brokkr, g++, Rust and Python, and writes an HTML report.
 
 Every program in bench/<lang>/ times itself: 2 warmup iterations, then 21 timed ones, printing one
 elapsed time in ms per line, and may print `metric <name> <value>` lines measured outside them. Each
-benchmark runs --rounds times per language, interleaved, with the ymirc/gyc order flipped on each
-round so drift in the machine does not favour one compiler. A benchmark without a Python version
-is not run in Python.
+benchmark runs --rounds times per language, interleaved, with the ymirc/brokkr order flipped on each
+round so drift in the machine does not favour one compiler. A benchmark without a Python or a
+Rust version is not run in that language, nor in Rust when rustc is not on PATH.
 
---gyc takes a gyc binary, or a release version such as 1.3.0, whose .deb is then downloaded and
-extracted into build/bench/gyc-<version>/ (no root, the system install is left alone).
+--brokkr takes the brokkr to compare the preview against, the one on PATH by default.
 
 Writes build/bench/results.json and build/bench/report.html. Build logs of failures are in
 build/bench/logs/.
@@ -26,14 +25,10 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from .common import BUILD, ROOT, TOOLCHAIN, die, run, say
+from .common import BUILD, ROOT, die, say
 from .exec_ import compiler_command
-from .start import download
 
 SUITE = ROOT / "bench"
-TRIPLE = "x86_64-linux-gnu"
-# The GCC major of the gyc releases, in the name of their .deb.
-GYC_GCC_MAJOR = "15"
 OUT = BUILD / "bench"
 TEMPLATE = Path(__file__).with_name("bench_report.html")
 CATEGORY = {
@@ -63,66 +58,21 @@ def first_line(cmd: list, pattern: str) -> str:
     return m.group(1) if m else "unknown"
 
 
-def gyc_versions(cmd: list) -> tuple[str, str]:
-    """The Ymir and Midgard versions a gyc reports."""
+def brokkr_version(cmd: list) -> str:
+    """The version a brokkr reports, released with the midgard of the same version."""
     out = subprocess.run([str(c) for c in cmd] + ["--version"], capture_output=True, text=True).stdout
-    ymir = re.search(r"^Ymir version (\S+)", out, re.M)
-    midgard = re.search(r"^Midgard version (\S+)", out, re.M)
-    if not ymir:
-        die(f"`{' '.join(map(str, cmd))} --version` does not print a Ymir version")
-    return ymir.group(1), midgard.group(1) if midgard else "unknown"
+    m = re.search(r"^brokkr (\S+)", out, re.M)
+    if not m:
+        die(f"`{' '.join(map(str, cmd))} --version` does not print a brokkr version")
+    return m.group(1)
 
 
-def link_missing(system: Path, local: Path) -> None:
-    local.mkdir(parents=True, exist_ok=True)
-    for entry in system.iterdir():
-        if not (local / entry.name).exists() and not (local / entry.name).is_symlink():
-            (local / entry.name).symlink_to(entry)
-
-
-def relocate_gyc(usr: Path, major: str) -> None:
-    """Makes the gyc a release .deb was extracted into usr/ runnable from there."""
-    # The .deb carries only gyc's own files; collect2, the lto plugin, crtbegin.o... come from
-    # the system gcc of the same major, which the relocated driver looks for beside itself.
-    for sub in (f"libexec/gcc/{TRIPLE}/{major}", f"lib/gcc/{TRIPLE}/{major}"):
-        system, local = Path("/usr") / sub, usr / sub
-        if not system.is_dir():
-            die(f"{system} is missing: install gcc-{major} and g++-{major}")
-        link_missing(system, local)
-
-    # Run from outside /usr, the driver hands ymir1 `-iprefix <lib/gcc/...>/`, where ymirc then
-    # looks for include/ymir/<v> - the .deb ships it under libexec only.
-    include = usr / f"lib/gcc/{TRIPLE}/{major}/include"
-    if include.is_symlink():
-        include.unlink()
-    include.mkdir(exist_ok=True)
-    link_missing(Path("/usr") / f"lib/gcc/{TRIPLE}/{major}/include", include)
-    if not (include / "ymir").is_symlink():
-        (include / "ymir").symlink_to(usr / f"libexec/gcc/{TRIPLE}/{major}/include/ymir")
-
-
-def release_gyc(version: str) -> Path:
-    """The gyc of a gymir release, extracted into build/bench/gyc-<version>/."""
-    major = GYC_GCC_MAJOR
-    usr = OUT / f"gyc-{version}" / "usr"
-    if not (usr / "bin" / "gyc").exists():
-        deb = download(f"https://github.com/GNU-Ymir/gymir/releases/download/{version}/gyc-{major}_{version}_amd64.deb",
-                       TOOLCHAIN / "downloads" / f"gyc-{major}_{version}_amd64.deb")
-        say(f"extracting gyc {version} into {usr.parent}")
-        usr.parent.mkdir(parents=True, exist_ok=True)
-        run(["dpkg-deb", "-x", deb, usr.parent])
-        relocate_gyc(usr, major)
-    return usr / "bin" / "gyc"
-
-
-def resolve_gyc(arg: str | None) -> Path:
+def resolve_brokkr(arg: str | None) -> Path:
     if arg is None:
-        found = shutil.which("gyc")
+        found = shutil.which("brokkr")
         if not found:
-            die("no gyc on PATH, pass --gyc <path or release version>")
+            die("no brokkr on PATH, pass --brokkr <path>")
         return Path(found)
-    if re.fullmatch(r"\d+\.\d+\.\d+", arg):
-        return release_gyc(arg)
     path = Path(arg).expanduser()
     if not path.exists():
         die(f"{path} does not exist")
@@ -195,18 +145,28 @@ def build(key: str, cmd: list, log: Path) -> bool:
     return ok
 
 
+def rust_source(bench: str) -> Path | None:
+    """The Rust version of a benchmark, if it has one and rustc is on PATH."""
+    src = SUITE / "rust" / f"{bench}.rs"
+    return src if src.exists() and shutil.which("rustc") else None
+
+
 def build_all(benches: list, compilers: dict, opt: str, jobs: int) -> dict:
     """{(lang, bench): command to run it} for every build that succeeded; python needs none."""
     tasks = {}
     for b in benches:
-        for key, gyc in compilers.items():
+        for key, compiler in compilers.items():
             exe = OUT / "bin" / key / b
             exe.parent.mkdir(parents=True, exist_ok=True)
-            tasks[(key, b)] = ([*gyc, opt, SUITE / "ymir" / b / "__lib__.yr", "-o", exe], exe)
+            tasks[(key, b)] = ([*compiler, opt, SUITE / "ymir" / b / "__lib__.yr", "-o", exe], exe)
         exe = OUT / "bin" / "cpp" / b
         exe.parent.mkdir(parents=True, exist_ok=True)
         extra = ["-pthread"] if b in MULTI_THREADED else []
         tasks[("cpp", b)] = (["g++", opt, "-std=c++20", *extra, "-o", exe, SUITE / "cpp" / f"{b}.cpp"], exe)
+        if src := rust_source(b):
+            exe = OUT / "bin" / "rust" / b
+            exe.parent.mkdir(parents=True, exist_ok=True)
+            tasks[("rust", b)] = (["rustc", "-C", f"opt-level={opt[2:]}", "--edition", "2021", "-o", exe, src], exe)
 
     say(f"building {len(tasks)} programs")
     with ThreadPoolExecutor(jobs) as pool:
@@ -219,9 +179,9 @@ def build_all(benches: list, compilers: dict, opt: str, jobs: int) -> dict:
     return cmds
 
 
-def run_once(cmd: list, cpus: str | None, timeout: float) -> tuple[list, dict] | str:
+def run_once(cmd: list, cpus: int | str | None, timeout: float) -> tuple[list, dict] | str:
     """The samples and the metrics cmd prints, or why it produced no samples."""
-    pin = ["taskset", "-c", cpus] if cpus is not None else []
+    pin = ["taskset", "-c", str(cpus)] if cpus is not None else []
     try:
         out = subprocess.run(pin + cmd, cwd=SUITE / "python", capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired:
@@ -254,7 +214,7 @@ def stats(rounds: list, metrics: list) -> dict:
 
 
 def is_noisy(results: dict) -> bool:
-    for key in ("ymirc", "gyc", "cpp"):
+    for key in ("ymirc", "brokkr", "cpp", "rust"):
         r = results.get(key)
         if r and len(r["rounds"]) > 1 and max(r["rounds"]) / min(r["rounds"]) > NOISY_RATIO:
             return True
@@ -265,9 +225,9 @@ def main() -> None:
     p = argparse.ArgumentParser(prog="bench", description=__doc__.splitlines()[0])
     p.add_argument("benches", nargs="*", metavar="NAME",
                    help=f"benchmarks to run, shell-style patterns such as 'pool_*' (default: all of {', '.join(BENCHES)})")
-    p.add_argument("--gyc", metavar="PATH|VERSION", help="gyc to compare against: a binary, or a gymir release to fetch (default: gyc on PATH)")
+    p.add_argument("--brokkr", metavar="PATH", help="brokkr to compare the preview against (default: the one on PATH)")
     p.add_argument("--rounds", type=int, default=3, help="runs of each benchmark per language (default: 3)")
-    p.add_argument("-O", dest="opt", default="3", help="optimisation level of the Ymir and C++ builds (default: 3)")
+    p.add_argument("-O", dest="opt", default="3", help="optimisation level of the Ymir, C++ and Rust builds (default: 3)")
     pin = p.add_mutually_exclusive_group()
     pin.add_argument("--cpu", type=int, help="CPU to pin single-threaded benchmarks to (default: the fastest one but cpu0)")
     pin.add_argument("--no-pin", action="store_true", help="do not pin benchmarks to a CPU")
@@ -291,16 +251,21 @@ def main() -> None:
     opt = f"-O{args.opt}"
 
     ymirc = compiler_command([])
-    gyc = resolve_gyc(args.gyc)
-    ymir, midgard = gyc_versions(ymirc)
-    gyc_ymir, gyc_midgard = gyc_versions([gyc])
+    brokkr = resolve_brokkr(args.brokkr)
+    ymir = brokkr_version(ymirc)
+    other = brokkr_version([brokkr])
     series = {
-        "ymirc": {"label": "ymirc", "version": f"Ymir {ymir} · Midgard {midgard}"},
-        "gyc": {"label": f"gyc {gyc_ymir}", "version": f"Ymir {gyc_ymir} · Midgard {gyc_midgard}", "path": str(gyc)},
+        "ymirc": {"label": "ymirc", "version": f"brokkr {ymir} · Midgard {ymir}"},
+        "brokkr": {"label": f"brokkr {other}", "version": f"brokkr {other} · Midgard {other}", "path": str(brokkr)},
         "cpp": {"label": "C++", "version": f"g++ {first_line(['g++', '-dumpfullversion'], r'^(\S+)')} {opt} -std=c++20"},
         "python": {"label": "Python", "version": first_line([sys.executable, "--version"], r"^Python (\S+)")},
     }
-    say(f"ymirc: {series['ymirc']['version']}, gyc: {series['gyc']['version']} ({gyc})")
+    if shutil.which("rustc"):
+        rustc = first_line(["rustc", "--version"], r"^rustc (\S+)")
+        series["rust"] = {"label": "Rust", "version": f"rustc {rustc} -C opt-level={args.opt}"}
+    else:
+        print("note: rustc is not on PATH, the Rust versions are not run", file=sys.stderr)
+    say(f"ymirc: {series['ymirc']['version']}, brokkr: {series['brokkr']['version']} ({brokkr})")
     host = {"model": cpu_model(), "cpu": cpu, "mt_cpus": mt_cpus, "multi_threaded": sorted(MULTI_THREADED & set(benches)),
             "governor": cpufreq(cpu, "scaling_governor"),
             "epp": cpufreq(cpu, "energy_performance_preference"), "profile": power_profile()}
@@ -311,18 +276,18 @@ def main() -> None:
 
     shutil.rmtree(OUT / "bin", ignore_errors=True)
     shutil.rmtree(OUT / "logs", ignore_errors=True)
-    cmds = build_all(benches, {"ymirc": ymirc, "gyc": [str(gyc)]}, opt, args.j)
-    failures = [f"{series[k]['label']} / {b}: build failed" for k in ("ymirc", "gyc", "cpp")
-                for b in benches if (k, b) not in cmds]
+    cmds = build_all(benches, {"ymirc": ymirc, "brokkr": [str(brokkr)]}, opt, args.j)
+    failures = [f"{series[k]['label']} / {b}: build failed" for k in ("ymirc", "brokkr", "cpp", "rust")
+                for b in benches if (k, b) not in cmds and (k != "rust" or rust_source(b))]
 
     runs = [(name, b, extra) for b in benches for name, extra in rows_of(b)]
     samples = {(k, name): [] for (k, b) in cmds for name, _ in rows_of(b)}
     metrics = {key: [] for key in samples}
     broken = set()
     for r in range(args.rounds):
-        compilers = ["ymirc", "gyc"] if r % 2 == 0 else ["gyc", "ymirc"]
+        compilers = ["ymirc", "brokkr"] if r % 2 == 0 else ["brokkr", "ymirc"]
         for name, b, extra in runs:
-            for k in [*compilers, "cpp", "python"]:
+            for k in [*compilers, "cpp", "rust", "python"]:
                 if (k, b) not in cmds or (k, name) in broken:
                     continue
                 print(f"  round {r + 1}/{args.rounds}  {series[k]['label']:<10} {name}", flush=True)
@@ -349,18 +314,19 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "results.json").write_text(json.dumps(report, indent=1) + "\n")
     page = TEMPLATE.read_text()
-    page = page.replace("__TITLE__", f"ymirc vs {series['gyc']['label']}")
+    page = page.replace("__TITLE__", f"ymirc vs {series['brokkr']['label']}")
     # </ in a label would close the script element early.
     page = page.replace("/*__REPORT__*/null", json.dumps(report).replace("</", "<\\/"))
     (OUT / "report.html").write_text(page)
 
     print()
-    print(f"{'bench':<18}{'ymirc':>10}{series['gyc']['label']:>12}{'C++':>10}{'Python':>10}{'gyc/ymirc':>11}")
+    print(f"{'bench':<18}{'ymirc':>10}{series['brokkr']['label']:>14}{'C++':>10}{'Rust':>10}{'Python':>10}{'brokkr/ymirc':>14}")
     for row in rows:
         m = {k: (v["median"] if v else None) for k, v in row["results"].items()}
+        m.setdefault("rust", None)
         cell = lambda v, w: f"{v:>{w}.3f}" if v is not None else f"{'-':>{w}}"
-        ratio = f"{m['gyc'] / m['ymirc']:>10.2f}x" if m["gyc"] and m["ymirc"] else f"{'-':>11}"
-        print(f"{row['name']:<18}{cell(m['ymirc'], 10)}{cell(m['gyc'], 12)}{cell(m['cpp'], 10)}{cell(m['python'], 10)}"
+        ratio = f"{m['brokkr'] / m['ymirc']:>13.2f}x" if m["brokkr"] and m["ymirc"] else f"{'-':>14}"
+        print(f"{row['name']:<18}{cell(m['ymirc'], 10)}{cell(m['brokkr'], 14)}{cell(m['cpp'], 10)}{cell(m['rust'], 10)}{cell(m['python'], 10)}"
               f"{ratio}{'  noisy' if row['noisy'] else ''}")
     measured = [(row["name"], series[k]["label"], v["metrics"]) for row in rows
                 for k, v in row["results"].items() if v and v["metrics"]]

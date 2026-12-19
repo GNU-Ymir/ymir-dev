@@ -1,7 +1,7 @@
 in __lib__;
 
 use std::io;
-use std::time::instant;
+use std::time;
 use std::conv;
 
 fn runBench(work: dg ()-> void) {
@@ -22,7 +22,7 @@ fn main () {
     let dmut sink = copy [0us];
 
     let f : dg ()-> void = copy || => {
-        let dmut s : [c8] = copy "";
+        let mut s : [c8] = copy "";
         let mut i = 0u64;
         while i < 20000u64 {
             s ~= "tok"s8;

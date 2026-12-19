@@ -1,7 +1,7 @@
 in __lib__;
 
 use std::io;
-use std::time::instant;
+use std::time;
 
 fn runBench(work: dg ()-> void) {
     let mut i = 0u32;

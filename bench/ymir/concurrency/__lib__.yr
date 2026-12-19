@@ -1,7 +1,7 @@
 in __lib__;
 
 use std::io;
-use std::time::instant;
+use std::time;
 
 fn runBench(work: dg ()-> void) {
     let mut i = 0u32;
@@ -31,10 +31,10 @@ fn parallelSum(data: [i64])-> i64 {
     let n = data.len;
     let chunk = n / 4us;
 
-    let dmut h0 = spawn partialSum(data, 0us, chunk);
-    let dmut h1 = spawn partialSum(data, chunk, 2us * chunk);
-    let dmut h2 = spawn partialSum(data, 2us * chunk, 3us * chunk);
-    let dmut h3 = spawn partialSum(data, 3us * chunk, n);
+    let h0 = spawn partialSum(data, 0us, chunk);
+    let h1 = spawn partialSum(data, chunk, 2us * chunk);
+    let h2 = spawn partialSum(data, 2us * chunk, 3us * chunk);
+    let h3 = spawn partialSum(data, 3us * chunk, n);
 
     h0.value + h1.value + h2.value + h3.value
 }

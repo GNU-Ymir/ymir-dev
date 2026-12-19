@@ -9,7 +9,7 @@ uv run preview    # build brokkr and midgard from the dev bootstrap into target/
 uv run exec main.yr -o main   # target/bin/brokkr <args>, on the std and the midgard of target/
 ymirc main.yr -o main         # the same, from any directory
 uv run tests                  # compile and run tests/, checking their expected outputs
-uv run bench                  # time bench/ with ymirc, gyc, C++ and Python, into an HTML report
+uv run bench                  # time bench/ with ymirc, brokkr, C++, Rust and Python, into an HTML report
 uv run install-emacs          # link editors/emacs/yr-mode.el into ~/.elisp (--dir to choose)
 ```
 
@@ -55,15 +55,15 @@ before committing it. `--update` writes `.out` and `.status` only. A `.stderr` i
 ## Benchmarks
 
 ```sh
-uv run bench                          # every benchmark, the preview against the gyc on PATH
-uv run bench --gyc 1.3.0              # against a gymir release, fetched into build/bench/gyc-1.3.0
-uv run bench --gyc /path/to/gyc       # against any gyc binary
+uv run bench                          # every benchmark, the preview against the brokkr on PATH
+uv run bench --brokkr /path/to/brokkr # against any other brokkr
 uv run bench map_insert map_lookup    # only these benchmarks
 uv run bench 'pool_*'                 # the benchmarks matching a shell-style pattern
 ```
 
-`bench/` holds each benchmark once per language: `ymir/<name>/__lib__.yr`, `cpp/<name>.cpp` and
-`python/<name>.py` (optional, a benchmark without one is not run in Python). Every program times
+`bench/` holds each benchmark once per language: `ymir/<name>/__lib__.yr`, `cpp/<name>.cpp`,
+`rust/<name>.rs` and `python/<name>.py` (the last two optional, a benchmark without one is not run in
+that language, and the Rust ones only with a `rustc` on `PATH`). Every program times
 itself (2 warmup iterations, then 21 timed ones, one ms value per line), and may print
 `metric <name> <value>` lines measured outside the timed iterations, which the report shows under
 the timings (the median over the rounds). A benchmark listed in `VARIANTS` (`ymir_dev/bench.py`)
@@ -71,9 +71,11 @@ runs once per set of arguments, as one row each (`pool_compute/1w`, `/2w`, `/4w`
 C++ counterparts of the `pool_*` benchmarks run C++20 coroutines on the executor of `cpp/_pool.hpp`, of the
 design of the Ymir `TaskPool` (a queue per worker and one for the tasks scheduled from outside, stealing, a
 semaphore per worker woken only while no worker searches, a lock-free task state per coroutine), so the
-gap measures the Ymir code generation and runtime, not the algorithm. The preview brokkr (`ymirc`), the gyc and `g++` build them at `-O3` (`-O` to
-change it). Each benchmark then runs `--rounds` times per language (3 by default). The rounds are
-interleaved and flip the ymirc/gyc order each time, so a drift in the machine hits both compilers
+gap measures the Ymir code generation and runtime, not the algorithm. The preview brokkr (`ymirc`), the other brokkr and `g++` build them at `-O3`, and
+`rustc` at `-C opt-level=3` (`-O` to change both). The Rust versions use the standard library only: a
+`HashMap` hashed by SipHash, a panic caught by `catch_unwind` for an exception, `thread::scope` for
+`concurrency`, and none of the `pool_*` benchmarks. Each benchmark then runs `--rounds` times per language (3 by default). The rounds are
+interleaved and flip the ymirc/brokkr order each time, so a drift in the machine hits both compilers
 alike.
 
 Single-threaded benchmarks are pinned to the fastest CPU but cpu0 (`--cpu N` picks one), and the
@@ -85,7 +87,7 @@ from one run to the next. The report flags that setting, and `powerprofilesctl s
 before a run gives numbers worth comparing.
 
 The results land in `build/bench/results.json` and `build/bench/report.html`. The report has
-the speedup of ymirc over the gyc, each language against C++, and every median with its
+the speedup of ymirc over the other brokkr, each language against C++, and every median with its
 p25–p75 range. The logs of failed builds are in `build/bench/logs/`.
 
 ## Releasing
@@ -116,8 +118,8 @@ runs are incremental, except that midgard is built again whenever brokkr changes
 | `work/bootstrap` | the staged copy of the dev bootstrap, with its build caches |
 | `tests/` | the execution tests of `uv run tests` |
 | `build/tests` | the runs of the failing tests |
-| `bench/` | the benchmarks of `uv run bench`, in Ymir, C++ and Python |
-| `build/bench` | their binaries, `results.json`, `report.html`, and any release gyc `--gyc` fetched |
+| `bench/` | the benchmarks of `uv run bench`, in Ymir, C++, Rust and Python |
+| `build/bench` | their binaries, `results.json` and `report.html` |
 | `target/` | the preview install: `bin/brokkr`, `libexec/brokkr/brokkr`, `include/ymir/<v>`, `lib/libgymidgard-*_<v>.a` |
 | `logs/` | the build log of each target, and of the midgard tests of `--check` |
 
