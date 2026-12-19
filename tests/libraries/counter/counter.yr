@@ -1,0 +1,40 @@
+in counter;
+
+/**
+ * Counts the calls of its `incr`, a step at a time.
+ */
+pub class Counter {
+
+    let mut _n: i32 = 0;
+
+    let _step: i32;
+
+    pub self (step: i32)
+        with _step = step
+    {}
+
+    pub fn incr(mut self)-> i32 {
+        self._n += self._step;
+        self._n
+    }
+
+    pub fn name(self)-> [c8] {
+        "counter by " ~ std::conv::to!{[c8]} (self._step)
+    }
+}
+
+/**
+ * @returns: the larger of `a` and `b`, an instance shared with the program using it
+ */
+pub fn larger {T} (a: T, b: T)-> T {
+    if a > b { a } else { b }
+}
+
+/**
+ * @returns: the larger of the steps of `a` and `b`
+ */
+pub fn largerStep(a: i32, b: i32)-> i32 {
+    larger(a, b)
+}
+
+pub lazy GREETING = "hello from the library";

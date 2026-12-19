@@ -1,0 +1,11 @@
+// The program of ylib.yr, linked with the archive of its package
+use counter;
+use std::io;
+
+fn main() {
+    let dmut c = copy Counter(3);
+    c:.incr();
+    println(c:.incr(), " ", c.name());
+    println(largerStep(2, 7), " ", larger(4, 1), " ", larger("a", "b"));
+    println(GREETING);
+}

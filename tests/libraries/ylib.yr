@@ -1,0 +1,11 @@
+// A program compiled with the library of YIL of its package, the .yr compiled to YIL and imported with it
+use counter;
+use std::io;
+
+fn main() {
+    let dmut c = copy Counter(3);
+    c:.incr();
+    println(c:.incr(), " ", c.name());
+    println(largerStep(2, 7), " ", larger(4, 1), " ", larger("a", "b"));
+    println(GREETING);
+}
