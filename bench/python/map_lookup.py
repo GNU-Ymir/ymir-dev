@@ -1,13 +1,12 @@
 from _harness import run
 
-_m = {}
-for i in range(100_000):
-    _m["key_" + str(i)] = i
+_keys = [f"key_{i}" for i in range(100_000)]
+_m = {k: i for i, k in enumerate(_keys)}
 
 def work():
     total = 0
-    for i in range(100_000):
-        total += _m["key_" + str(i)]
+    for k in _keys:
+        total += _m[k]
     return total
 
 run(work)
