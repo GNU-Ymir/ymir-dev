@@ -1,0 +1,54 @@
+use std::io;
+
+def WARMUP = 16;
+def ROUNDS = 48;
+def LEN = 500_000us;
+
+/**
+ * The minor page faults the rounds may take in all: a quarter of the pages of their arrays, each
+ * of them faulting every page of its array when the freed pages were given back to the system
+ */
+def MAX_FAULTS = 12288u64;
+
+extern (C) fn getrusage (who : i32, dmut usage : *u64)-> i32;
+
+/**
+ * @returns: the minor page faults of the process, the ru_minflt of getrusage
+ */
+fn minorFaults ()-> u64 {
+    let dmut usage = [0u64 ; 18];
+    if getrusage (0, alias usage.ptr) != 0 return 0u64;
+    usage [8]
+}
+
+/**
+ * Allocate an array of LEN integers, left unreachable once filled and summed
+ * @returns: its sum
+ */
+fn round ()-> i64 {
+    let dmut a = core::types::array::allocArray!i64 (LEN);
+    for i in 0us .. LEN {
+        a [i] = cast!i64 (i);
+    }
+
+    let mut s = 0i64;
+    for v in a { s += v; }
+    s
+}
+
+fn main () {
+    let expected = cast!i64 (LEN * (LEN - 1us) / 2us);
+    let mut wrong = 0;
+    for _ in 0 .. WARMUP {
+        if round () != expected wrong += 1;
+    }
+
+    let before = minorFaults ();
+    for _ in 0 .. ROUNDS {
+        if round () != expected wrong += 1;
+    }
+
+    let faults = minorFaults () - before;
+    println ("wrong sums: ", wrong);
+    println ("pages reused: ", faults < MAX_FAULTS);
+}
