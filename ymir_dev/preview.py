@@ -20,6 +20,8 @@ from .common import (LOGS, TARGET, WASM_TRIPLE, WORK, die, load_config, rsync, r
 
 MIDGARD = ("gymidgard_release", "gymidgard_debug", "gymidgard_tests")
 MIDGARD_WASM = ("gymidgard_wasm_release", "gymidgard_wasm_debug")
+# Built --release, as bootstrap's Dockerfile does: the YIL of every module compiled in one brokkr.
+MIDGARD_RELEASE = ("gymidgard_release", "gymidgard_wasm_release")
 
 # As the driver gyllir installs a brokkr release with: the std and the midgard of target/, unless
 # the command line names an -iprefix of its own.
@@ -83,11 +85,13 @@ def brokkr_bin(staged: Path) -> Path:
 
 
 def build(staged: Path, compiler: str, targets: tuple, jobs: int, release: bool, env: dict | None = None) -> None:
-    """Builds targets of the staged bootstrap with compiler, a [compiler] table of gyllir.toml."""
+    """Builds targets of the staged bootstrap with compiler, a [compiler] table of gyllir.toml, the release
+    midgards always --release."""
     write_if_changed(staged / "gyllir.toml.override", compiler)
     for target in targets:
         say(f"building {target} (logs/{target}.log)")
-        run([start.gyllir(), "build", target, "-j", str(jobs), *(["--release"] if release else [])],
+        mode = release or target.split(".")[-1] in MIDGARD_RELEASE
+        run([start.gyllir(), "build", target, "-j", str(jobs), *(["--release"] if mode else [])],
             cwd=staged, env=env, log=target)
 
 
