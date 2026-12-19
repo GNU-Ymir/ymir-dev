@@ -116,7 +116,7 @@ def build_libraries(case: Path, mode: str, target: list, work: Path) -> tuple:
         source = case.parent / package
         out = work / f"lib{source.name}.{case.stem}.{mode}.{kind}"
         common = [*target, *MODES[mode], *flags, "__lib__.yr"]
-        steps = [compiler_command([*common, "-o", out])] if kind == "ylib" else \
+        steps = [compiler_command([*common, "-fylib", out])] if kind == "ylib" else \
             [compiler_command([*common, "-c", "-o", out.with_suffix(".o")]), ["ar", "rcs", out, out.with_suffix(".o")]]
         for step in steps:
             built = subprocess.run(step, cwd=source, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
