@@ -46,11 +46,15 @@ Compiles each `tests/<suite>/<name>.yr` with the preview brokkr, runs it (once m
 | `<name>.in` | fed to stdin |
 | `<name>.flags` | extra compiler flags |
 | `<name>.env` | more environments to run it in, one per line of `VAR=value` assignments |
+| `<name>.lib` | packages to build first and compile it with, one per line: a directory of the suite holding a `__lib__.yr`, `ylib` (a library of YIL) or `a` (an archive), and flags |
+| `<name>.cerr` | lines the compilation must print, in that order: the case must fail to compile, and is not run |
+
+A case is a file of its suite itself: the `.yr` files of its subdirectories are the packages a `.lib` builds.
 
 A failing run leaves its binary, stdout, stderr and status in `build/tests/<suite>/<name>.<mode>.*`
 (`<name>.<mode>.<n>.*` for the `n`-th line of the `.env`).
 To add a case, write the `.yr`, run `uv run tests <name> --update`, and **read the `.out` it wrote**
-before committing it. `--update` writes `.out` and `.status` only. A `.stderr` is written by hand.
+before committing it. `--update` writes `.out` and `.status` only. A `.stderr` or a `.cerr` is written by hand.
 
 ## Benchmarks
 

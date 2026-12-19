@@ -8,6 +8,10 @@ A case is tests/<suite>/<name>.yr, next to files of the same basename:
     <name>.in      its stdin (default empty)
     <name>.flags   extra compiler flags, on one line
     <name>.env     more environments to run it in, one per line of VAR=value assignments
+    <name>.lib     packages to build first and compile the case with, one per line: a directory of the
+                   suite holding a __lib__.yr, `ylib` or `a` for a library of YIL or an archive, and flags
+    <name>.cerr    lines the compilation must print, in that order: the case must fail to compile, and
+                   is not run
 
 Each case is compiled once per mode, `debug` (-g) and `release` (-O2) by default, and run in the
 inherited environment, then once more per line of its .env. The output of a failing run is left in
@@ -17,6 +21,8 @@ build/tests/<suite>/<name>.<mode>[.<n>].{out,err,status}, <n> numbering the line
 --wasm compiles the cases for wasm32-wasip1 instead (`uv run preview --wasm` builds its midgard) and runs
 them under the wasmtime of toolchain/wasm, its directory mapped and its .env passed: a trap is a SIGABRT.
 The suites of WASM_UNSUPPORTED are left out, and so is a case with a <name>.nowasm, which says why.
+
+A case is a file of its suite itself: the .yr files of its subdirectories are the packages a .lib builds.
 """
 
 import argparse
@@ -97,6 +103,29 @@ def environments(case: Path) -> list:
     return ["", *(line for line in lines if line)]
 
 
+def build_libraries(case: Path, mode: str, target: list, work: Path) -> tuple:
+    """Builds the packages of the case's .lib for the mode into work.
+
+    Returns the arguments compiling the case with them, and the output of the build that failed, None if none did."""
+    args = []
+    for line in expected(case, ".lib", "").splitlines():
+        words = shlex.split(line)
+        if not words:
+            continue
+        package, kind, *flags = words
+        source = case.parent / package
+        out = work / f"lib{source.name}.{case.stem}.{mode}.{kind}"
+        common = [*target, *MODES[mode], *flags, "__lib__.yr"]
+        steps = [compiler_command([*common, "-o", out])] if kind == "ylib" else \
+            [compiler_command([*common, "-c", "-o", out.with_suffix(".o")]), ["ar", "rcs", out, out.with_suffix(".o")]]
+        for step in steps:
+            built = subprocess.run(step, cwd=source, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            if built.returncode != 0:
+                return args, f"building {package} failed:\n" + ANSI.sub("", built.stdout)
+        args += [out, "-I", source.relative_to(TESTS)]
+    return args, None
+
+
 def run_case(case: Path, mode: str, timeout: float, wasm: bool) -> list:
     rel = case.relative_to(TESTS)
     work = OUT / rel.parent
@@ -105,11 +134,18 @@ def run_case(case: Path, mode: str, timeout: float, wasm: bool) -> list:
     flags = shlex.split(expected(case, ".flags", ""))
     target = ["--target", WASM_TRIPLE] if wasm else []
     envs = environments(case)
+    libraries, failure = build_libraries(case, mode, target, work)
+    if failure is not None:
+        return [Result(case, mode, env, False, failure) for env in envs]
+
     # Compiled from tests/, so that the paths in the diagnostics and panics are rel. Both streams
     # are read: the diagnostics go to one or the other depending on the compiler.
-    compiled = subprocess.run(compiler_command([*target, *MODES[mode], *flags, rel, "-o", binary]), cwd=TESTS,
+    compiled = subprocess.run(compiler_command([*target, *MODES[mode], *flags, rel, *libraries, "-o", binary]), cwd=TESTS,
                               env={**os.environ, "WASI_SDK_PATH": str(wasi_sdk())} if wasm else None,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    want_cerr = expected(case, ".cerr")
+    if want_cerr is not None:
+        return [compile_error(case, mode, env, compiled, want_cerr) for env in envs]
     if compiled.returncode != 0:
         report = "compilation failed:\n" + ANSI.sub("", compiled.stdout)
         return [Result(case, mode, env, False, report) for env in envs]
@@ -119,6 +155,17 @@ def run_case(case: Path, mode: str, timeout: float, wasm: bool) -> list:
     if all(r.ok for r in results):
         binary.unlink(missing_ok=True)
     return results
+
+
+def compile_error(case: Path, mode: str, env: str, compiled: subprocess.CompletedProcess, want: str) -> Result:
+    """The result of a case whose compilation must fail, printing the lines of its .cerr."""
+    if compiled.returncode == 0:
+        return Result(case, mode, env, False, "compiled, but its .cerr expects the compilation to fail")
+    got = ANSI.sub("", compiled.stdout)
+    if missing := stderr_missing(want, got):
+        return Result(case, mode, env, False, "the compilation lacks:\n" + "".join(f"  {m}\n" for m in missing)
+                      + "it printed:\n" + got)
+    return Result(case, mode, env, True)
 
 
 def wasm_command(binary: Path, variables: dict) -> list:
@@ -183,7 +230,7 @@ def update(result: Result) -> None:
 
 
 def collect(filters: list, wasm: bool) -> list:
-    cases = sorted(TESTS.rglob("*.yr"))
+    cases = sorted(c for c in TESTS.rglob("*.yr") if len(c.relative_to(TESTS).parts) == 2)
     if wasm:
         cases = [c for c in cases if c.relative_to(TESTS).parts[0] not in WASM_UNSUPPORTED
                  and not c.with_suffix(".nowasm").exists()]
