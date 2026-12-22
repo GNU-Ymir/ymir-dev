@@ -1,0 +1,13 @@
+use std::io;
+use core::exception::panicking;
+
+fn fail () {
+    panic;
+}
+
+fn main () {
+    match catchPanic (|| => { fail (); }) {
+        Err (p: &PanicError) => { eprintln (p); }
+        _ => {}
+    }
+}

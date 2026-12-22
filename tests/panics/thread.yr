@@ -1,0 +1,14 @@
+use std::io;
+use core::exception::panicking;
+
+fn fail () {
+    panic;
+}
+
+fn main () {
+    let r = catchPanic (|| => {
+        let t = spawn fail ();
+        t.value;
+    });
+    println (r.hasError);
+}

@@ -1,0 +1,25 @@
+use std::io;
+use core::exception::panicking;
+
+extern (C) fn qsort (base: *i32, nb: usize, size: usize, cmp: fn (*i32, *i32)-> i32);
+
+fn compare (a: *i32, b: *i32)-> i32 {
+    let (x, y) = unsafe { (*a, *b) };
+    if x == 0 || y == 0 { panic; }
+    x - y
+}
+
+fn sorted (a: [i32])-> [i32] {
+    let r = copy a;
+    qsort (r.ptr, r.len, 4us, &compare);
+    r
+}
+
+// a panic raised by a callback goes through the frames of the C library
+fn main () {
+    let good = copy [3, 1, 2];
+    let bad = copy [3, 0, 2];
+    println (catchPanic (copy || => sorted (good)));
+    println (catchPanic (copy || => sorted (bad)).hasError);
+    println (catchPanic (copy || => sorted (good)));
+}

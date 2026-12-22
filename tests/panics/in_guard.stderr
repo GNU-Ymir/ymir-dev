@@ -1,0 +1,2 @@
+Panic in file "panics/in_guard.yr", at line 6, in function "in_guard::fail" !!!
+Panic in file "panics/in_guard.yr", at line 11, in function "in_guard::fail" !!!

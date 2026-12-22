@@ -1,0 +1,39 @@
+use std::io;
+use core::exception::panicking;
+
+class Oops over Exception {
+    pub let code: i32;
+    pub self (code: i32) with code = code {}
+}
+
+// declared without its `throws`, so that a delegate can let an exception escape
+extern (C) fn _yrt_exc_throw (file: *c8, func: *c8, line: u32, data: &Exception);
+
+fn hidden (x: i32)-> i32 {
+    if x > 0 { _yrt_exc_throw ("f\u{0}".ptr, "g\u{0}".ptr, 1u32, copy Oops (x)); }
+    x
+}
+
+fn check (x: i32)
+    throws Oops
+{
+    if x < 0 { throw copy Oops (x); }
+}
+
+fn fail () {
+    panic;
+}
+
+// an exception that is not a panic crosses the boundary unchanged
+fn main () {
+    for x in [0, 1, -1, 2] {
+        {
+            check (x);
+            println (catchPanic (copy || => hidden (x)));
+        } catch {
+            o: &Oops => { println ("oops ", o.code); }
+        }
+    }
+
+    println (catchPanic (|| => { fail (); }).hasError);
+}

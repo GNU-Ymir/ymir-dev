@@ -1,0 +1,30 @@
+value: 2
+bounds: panic |  | panics/boundary.yr:21 boundary::at
+clause: contract violated: requires x % 2 == 0 | requires x % 2 == 0 | panics/boundary.yr:15 boundary::half
+failure
+exit
+handler
+dtor guarded
+inner handler
+state 1
+nested: -2
+failure
+exit
+dtor guarded
+state 1
+nested: panic |  | panics/boundary.yr:28 boundary::mayThrow
+success
+exit
+dtor guarded
+state 1
+nested: 4
+failure
+exit
+dtor guarded
+state 1
+inner: panic |  | panics/boundary.yr:28 boundary::mayThrow
+outer: contract violated: requires x % 2 == 0 | requires x % 2 == 0 | panics/boundary.yr:15 boundary::half
+void
+false
+true
+end

@@ -1,0 +1,19 @@
+use std::io;
+use core::concurrency;
+use core::exception::panicking;
+
+fn hold (dmut m: &Mutex, x: i32) {
+    let _ = MutexLocker (alias m);
+    println ("held");
+    if x == 1 { panic; }
+}
+
+fn main () {
+    let dmut m = copy Mutex ();
+    let r = catchPanic (copy || => { hold (alias m, 1); });
+    println (r.hasError);
+
+    let t = spawn hold (alias m, 0);
+    t.value;
+    println ("released");
+}

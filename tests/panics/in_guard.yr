@@ -1,0 +1,18 @@
+use std::io;
+use core::exception::panicking;
+
+fn fail (x: i32) {
+    {
+        if x == 1 { panic; }
+    } exit {
+        println ("exit");
+        flush ();
+        let a = [1, 2];
+        println (a[cast!usize (x) + 2us]);
+    }
+}
+
+fn main () {
+    let r = catchPanic (|| => { fail (1); });
+    println (r.hasError);
+}

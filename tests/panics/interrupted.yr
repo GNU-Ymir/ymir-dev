@@ -1,0 +1,35 @@
+use std::io;
+use core::exception::panicking;
+
+class Oops over Exception {
+    pub self () {}
+}
+
+fn fail (x: i32)
+    throws Oops
+{
+    {
+        throw copy Oops ();
+    } exit {
+        println ("exit");
+        if x == 1 { panic; }
+    }
+}
+
+fn run (x: i32) {
+    {
+        fail (x);
+    } catch {
+        _: &Oops => { println ("oops"); }
+    }
+}
+
+// a panic replaces the exception whose unwinding it interrupts, and the exceptions go on working after it
+fn main () {
+    for x in [0, 1, 0, 1, 1, 0] {
+        match catchPanic (copy || => { run (x); }) {
+            Err (p: &PanicError) => { println (p.msg); }
+            _ => { println ("ok"); }
+        }
+    }
+}

@@ -1,0 +1,98 @@
+use std::io;
+use core::exception::panicking;
+
+class Oops over Exception {
+    pub self () {}
+}
+
+entity Res {
+    let name: [c8];
+    pub self (name: [c8]) with name = name {}
+    __dtor (mut self) { println ("dtor ", self.name); }
+}
+
+fn half (x: i32)-> i32
+    requires x % 2 == 0
+{
+    x / 2
+}
+
+fn at (a: [i32], i: usize)-> i32 {
+    a[i]
+}
+
+fn mayThrow (x: i32)-> i32
+    throws Oops
+{
+    if x == 0 { throw copy Oops (); }
+    if x == 1 { panic; }
+    x
+}
+
+fn guarded (x: i32)-> i32 {
+    let _ = Res ("guarded");
+    {
+        {
+            mayThrow (x)
+        } exit {
+            println ("exit");
+        } failure {
+            println ("failure");
+        } success {
+            println ("success");
+        }
+    } catch {
+        _ => { println ("handler"); -1 }
+    }
+}
+
+fn nested (x: i32)-> i32 {
+    let mut state = 0;
+    {
+        state = 1;
+        {
+            guarded (x) + mayThrow (x)
+        } catch {
+            _: &Oops => { println ("inner handler"); -2 }
+        }
+    } exit {
+        println ("state ", state);
+    }
+}
+
+fn show (name: [c8], r: (i32 throws PanicError)?) {
+    match r {
+        Ok (x) => { println (name, ": ", x); }
+        Err (p: &PanicError) => { println (name, ": ", p.msg, " | ", p.clause, " | ", p.file, ":", p.line, " ", p.function); }
+    }
+}
+
+fn main () {
+    let a = copy [1, 2, 3];
+    let i = a.len + 4us;
+    show ("value", catchPanic (copy || => at (a, 1us)));
+    show ("bounds", catchPanic (copy || => at (a, i)));
+    let odd = cast!i32 (a.len);
+    show ("clause", catchPanic (copy || => half (odd)));
+    for x in 0 .. 3 {
+        show ("nested", catchPanic (copy || => nested (x)));
+    }
+
+    // the boundaries nest, and one is usable again after a panic
+    let r = catchPanic (copy || => {
+        show ("inner", catchPanic (|| => nested (1)));
+        half (odd)
+    });
+    show ("outer", r);
+
+    // no value
+    let v = catchPanic (|| => { println ("void"); });
+    println (v.hasError);
+    let w = catchPanic (copy || => { if odd == 3 { panic; } });
+    println (w.hasError);
+
+    for _ in 0 .. 10000 {
+        if !catchPanic (copy || => at (a, i)).hasError { println ("lost"); }
+    }
+    println ("end");
+}
