@@ -417,6 +417,12 @@ buffer."
                     (not (yr-in-str-or-cmnt)))
                (+ baseline yr-indent-offset))
 
+              ;; So does a clause of a contract
+              ((and (looking-at (regexp-opt yr-contract-keywords 'symbols))
+                    (not (yr-in-str-or-cmnt))
+                    (yr--contract-clause-p (point)))
+               (+ baseline yr-indent-offset))
+
               ;; If we're in any other token-tree / sexp, then:
               (t
                (or
@@ -607,6 +613,40 @@ format string."
     "trait" "tag" "use" "while" "atomic" "yield"
     "async" "await"))
 
+;; Contextual: these words are identifiers anywhere but at the head of a clause
+(defconst yr-contract-keywords '("requires" "ensures" "invariant")
+  "Words opening a clause of the contract of a function or the invariant of a loop.")
+
+(defun yr--contract-clause-p (pos)
+  "Whether the contract word at POS opens a clause.
+It does when what precedes it ends a signature or a loop condition; after an
+operator, an opening bracket, a `;' or another keyword it is an identifier."
+  (save-excursion
+    (save-match-data
+      (goto-char pos)
+      (yr-rewind-irrelevant)
+      (cond
+       ((bobp) nil)
+       ((memq (char-before) '(?\) ?\] ?? ?\" ?\')) t)
+       ;; The arguments of a template, `foo!{i32}', and not the end of a block
+       ((eq (char-before) ?})
+        (condition-case nil
+            (progn (backward-sexp) (eq (char-before) ?!))
+          (error nil)))
+       ((yr-looking-back-symbols '("loop" "self")) t)
+       ((yr-looking-back-symbols
+         (append '("mut" "dmut" "copy" "dcopy" "alias") yr-mode-keywords))
+        nil)
+       (t (looking-back "[[:word:][:multibyte:]_]" (1- (point))))))))
+
+(defun yr--match-contract-keyword (limit)
+  "Font-lock matcher of the words opening a contract clause."
+  (let ((re (regexp-opt yr-contract-keywords 'symbols))
+        (found nil))
+    (while (and (not found) (re-search-forward re limit t))
+      (setq found (yr--contract-clause-p (match-beginning 0))))
+    found))
+
 (defconst yr-special-types
   '("u8" "i8"
     "u16" "i16"
@@ -665,6 +705,7 @@ the desired identifiers), but does not match type annotations \"foo::<\"."
      ;; Keywords proper
      ("\\_<\\(default\\)[[:space:]]+def\\_>" 1 font-lock-keyword-face)
      (,(regexp-opt yr-mode-keywords 'symbols) . font-lock-keyword-face)
+     (yr--match-contract-keyword . font-lock-keyword-face)
 
      ("\\_<true\\_>" . 'font-lock-constant-face)
 
