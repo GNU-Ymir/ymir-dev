@@ -14,3 +14,4 @@ __pycache__/
 # Editor and test-run leftovers
 /.idea/
 /.ymir_test_success
+/.ymir_coverage_*.json
