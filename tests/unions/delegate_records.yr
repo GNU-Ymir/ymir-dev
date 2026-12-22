@@ -1,0 +1,57 @@
+// The delegate of a method on a union of records closes on a copy of the record it holds
+use std::io;
+
+record A {
+    pub let mut x: i32;
+
+    pub self (x: i32) with x = x {}
+
+    pub fn get (self, i: i32)-> i32 {
+        self.x + i
+    }
+
+    pub fn name (self)-> [c8] {
+        "A"
+    }
+}
+
+record B {
+    let _name: [c8];
+    let _y: i64;
+
+    pub self (name: [c8], y: i64) with _name = name, _y = y {}
+
+    pub fn get (self, i: i32)-> i32 {
+        cast!i32 (self._y) * i
+    }
+
+    pub fn name (self)-> [c8] {
+        self._name
+    }
+}
+
+union Either
+| A
+| B;
+
+fn make (i: i32)-> dg (i32)-> i32 {
+    let e: Either = B ("local", cast!i64 (i));
+    copy &e.get
+}
+
+fn main () {
+    let mut a: Either = A (10);
+    let f = copy &a.get;
+    let n = copy &a.name;
+    println (f (3), " ", n ());
+
+    a = B ("b", 7i64);
+    println (f (3), " ", n ());
+
+    let g = copy &a.get;
+    let m = copy &a.name;
+    println (g (3), " ", m ());
+
+    let h = make (5);
+    println (h (4), " ", g (4));
+}

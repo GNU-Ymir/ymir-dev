@@ -1,0 +1,91 @@
+// The delegate of a method on a union of classes closes on the object it holds, with or without a base
+use std::io;
+
+class A {
+    pub let mut x: i32 = 1;
+
+    pub self () {}
+
+    pub fn first (self)-> i32 {
+        self.x
+    }
+
+    pub fn get (self, i: i32)-> i32 {
+        i + self.x
+    }
+}
+
+class B {
+    pub self () {}
+
+    pub fn get (self, i: i32)-> i32 {
+        i * 2
+    }
+
+    pub fn first (self)-> i32 {
+        -1
+    }
+}
+
+union Either
+| A
+| B;
+
+class Base {
+    pub self () {}
+
+    pub fn id (self)-> i32 {
+        0
+    }
+
+    pub fn twice (self, i: i32)-> i32 {
+        i * 2
+    }
+}
+
+class Left over Base {
+    pub self () with super () {}
+
+    pub over id (self)-> i32 {
+        1
+    }
+}
+
+class Right over Base {
+    pub self () with super () {}
+
+    pub over id (self)-> i32 {
+        2
+    }
+
+    pub over twice (self, i: i32)-> i32 {
+        i * 20
+    }
+}
+
+union Side over Base
+| Left
+| Right;
+
+fn apply (f: dg (i32)-> i32, i: i32)-> i32 {
+    f (i)
+}
+
+fn main () {
+    let dmut o = copy A ();
+    let a: &Either = o;
+    let b: &Either = copy B ();
+    let f = &a.get;
+    let g = &a.first;
+    let h = &b.first;
+    println (f (3), " ", apply (&b.get, 3), " ", h ());
+
+    o.x = 10;
+    println (f (3), " ", g ());
+
+    let l: &Side = copy Left ();
+    let r: &Side = copy Right ();
+    let il = &l.id;
+    let ir = &r.id;
+    println (il (), " ", ir (), " ", apply (&l.twice, 4), " ", apply (&r.twice, 4));
+}
