@@ -1,0 +1,31 @@
+and : a no
+or : a b c no
+mixed : a b no
+and : a no
+or : a b c yes
+mixed : a b no
+a neither false true
+and : a no
+or : a b yes
+mixed : a b b c yes
+and : a no
+or : a b yes
+mixed : a b b c no
+a false false
+and : a b no
+or : a yes
+mixed : a b yes
+and : a b no
+or : a yes
+mixed : a b yes
+a b false false
+and : a b c no
+or : a yes
+mixed : a b c yes
+and : a b c yes
+or : a yes
+mixed : a b c no
+a b both true false
+2 2 1 10
+4 1 2
+5 1 0

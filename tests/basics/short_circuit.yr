@@ -1,0 +1,67 @@
+use std::io;
+
+fn say (name: [c8], value: bool)-> bool {
+    print (name, " ");
+    value
+}
+
+fn joined (a: bool, b: bool, c: bool) {
+    print ("and : ");
+    if say ("a", a) && say ("b", b) && say ("c", c) { println ("yes"); } else { println ("no"); }
+
+    print ("or : ");
+    if say ("a", a) || say ("b", b) || say ("c", c) { println ("yes"); } else { println ("no"); }
+
+    print ("mixed : ");
+    if (say ("a", a) || say ("b", b)) && !(say ("b", b) && say ("c", c)) { println ("yes"); } else { println ("no"); }
+}
+
+fn readAgain (a: bool, b: bool) {
+    let both = say ("a", a) && say ("b", b);
+    let neither = !(a || b);
+    if both { print ("both "); }
+    if neither { print ("neither "); }
+    println (both, " ", neither);
+}
+
+fn thrower (x: i32)-> bool
+    throws AssertError
+{
+    assert (x < 3, "too large");
+    x > 0
+}
+
+fn caught (x: i32)-> i32 {
+    let mut seen = 0;
+    {
+        if x >= 0 && thrower (x) { seen = 1; } else { seen = 2; }
+    } catch {
+        _: &AssertError => { return seen + 10; }
+    }
+
+    seen
+}
+
+fn search (values: [i32], limit: i32)-> usize {
+    let mut i = 0us;
+    while i < values.len && !(values[i] < 0 || values[i] > limit) {
+        i += 1us;
+        if values[i - 1us] == 7 && i < 3us { continue; }
+        if i == 5us || limit == 0 { break; }
+    }
+
+    i
+}
+
+fn main () {
+    for a in [false, true] {
+        for b in [false, true] {
+            for c in [false, true] { joined (a, b, c); }
+            readAgain (a, b);
+        }
+    }
+
+    println (caught (-1), " ", caught (0), " ", caught (1), " ", caught (5));
+    println (search (copy [1, 7, 3, 4], 10), " ", search (copy [1, -7, 3], 10), " ", search (copy [1, 2, 30], 10));
+    println (search (copy [1, 2, 3, 4, 5, 6], 10), " ", search (copy [0, 0], 0), " ", search ([], 10));
+}
