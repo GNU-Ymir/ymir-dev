@@ -1,0 +1,11 @@
+// A program compiled apart from the library of YIL declaring the contracts it calls: its calls oblige them
+use bounded;
+use std::io;
+
+fn main (args: [[c8]]) {
+    let a = copy [1, 2, 3];
+    println (a [lastIndex (a)]);
+    println (at (a, 1us));
+    flush ();
+    println (at (a, args.len + 2us));
+}

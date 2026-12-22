@@ -1,0 +1,1 @@
+Error[E4427] : a contract is written on a function returning normally, not on a generator

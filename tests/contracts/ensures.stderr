@@ -1,0 +1,1 @@
+Contract violated in file "contracts/ensures.yr", at line 4, in function "ensures::firstEven": ensures r => r < a.len

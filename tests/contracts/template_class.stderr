@@ -1,0 +1,1 @@
+Contract violated in file "contracts/template_class.yr", at line 14, in function "template_class::Bounded!{f64}::Bounded::push": requires self._items.len < self._cap

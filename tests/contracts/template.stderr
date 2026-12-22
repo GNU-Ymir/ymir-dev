@@ -1,0 +1,1 @@
+Contract violated in file "contracts/template.yr", at line 5, in function "template::at!{i32}::at": requires i < a.len

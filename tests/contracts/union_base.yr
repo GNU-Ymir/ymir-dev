@@ -1,0 +1,44 @@
+// The call of a method on a union declaring a base checks the contract of the base, on the member held
+use std::io;
+
+@abstract
+class Pet {
+    pub let mut age: i32;
+
+    pub self (age: i32) with age = age {}
+
+    pub fn grow (mut self, by: i32)-> i32
+        requires by > self.age
+        ensures r => r == self.age;
+}
+
+class Cat over Pet {
+    pub self () with super (1) {}
+
+    pub over grow (mut self, by: i32)-> i32 {
+        self.age = by;
+        by
+    }
+}
+
+class Dog over Pet {
+    pub self () with super (5) {}
+
+    pub over grow (mut self, by: i32)-> i32 {
+        self.age = by + 1;
+        by + 1
+    }
+}
+
+union Any over Pet
+| Cat
+| Dog;
+
+fn main (args: [[c8]]) {
+    let n = cast!i32 (args.len);
+    let dmut c: &Any = copy Cat ();
+    let dmut d: &Any = copy Dog ();
+    println (c:.grow (n + 1), " ", d:.grow (n + 5));
+    flush ();
+    println (d:.grow (n + 2));
+}

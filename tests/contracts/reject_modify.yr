@@ -1,0 +1,14 @@
+@nogc
+fn bumped (ref mut x: i32)-> bool {
+    x += 1;
+    x > 0
+}
+
+fn bump (ref mut x: i32)
+    requires bumped (ref x)
+{}
+
+fn main () {
+    let mut x = 0;
+    bump (ref x);
+}

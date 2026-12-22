@@ -1,0 +1,1 @@
+Contract violated in file "contracts/deep_override.yr", at line 8, in function "deep_override::C::sub": ensures r => r >= 0

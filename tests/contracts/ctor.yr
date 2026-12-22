@@ -1,0 +1,27 @@
+use std::io;
+
+class Account {
+    pub let mut balance: i32;
+
+    pub self (initial: i32)
+        with balance = initial
+        requires initial >= 0
+        ensures self.balance == initial
+    {}
+
+    pub fn withdraw (mut self, amount: i32)
+        requires amount <= self.balance
+        ensures self.balance == old (self.balance) - amount
+    {
+        self.balance -= amount;
+    }
+}
+
+fn main () {
+    let dmut a = copy Account (10);
+    a:.withdraw (4);
+    println (a.balance);
+    flush ();
+    a:.withdraw (7);
+    println (a.balance);
+}

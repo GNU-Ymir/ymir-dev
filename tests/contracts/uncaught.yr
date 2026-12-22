@@ -1,0 +1,25 @@
+use std::io;
+
+class Fail over Exception {
+    pub self () {}
+}
+
+fn half (x: i32)-> i32
+    throws Fail
+    requires x % 2 == 0
+{
+    if x < 0 throw copy Fail ();
+    x / 2
+}
+
+fn main () {
+    for x in [4, -2, 3] {
+        flush ();
+        let r = {
+            half (x)
+        } catch {
+            _: &Fail => { -1 }
+        };
+        println (r);
+    }
+}

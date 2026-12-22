@@ -1,0 +1,34 @@
+// The construction of a record or of a class checks the requires clauses of its constructor, a super one included
+use std::io;
+
+class Account {
+    pub let balance: i32;
+
+    pub self (initial: i32)
+        with balance = initial
+        requires initial >= 0
+        ensures self.balance == initial
+    {}
+}
+
+class Savings over Account {
+    pub self (initial: i32) with super (initial - 5) {}
+}
+
+record Range {
+    pub let lo: i32;
+    pub let hi: i32;
+
+    pub self (lo: i32, hi: i32)
+        with lo = lo, hi = hi
+        requires lo <= hi
+        ensures self.hi - self.lo == hi - lo
+    {}
+}
+
+fn main (args: [[c8]]) {
+    let n = cast!i32 (args.len);
+    println (Range (n, 7).hi, " ", (copy Account (n)).balance, " ", (copy Savings (5 + n)).balance);
+    flush ();
+    println ((copy Savings (3 + n)).balance);
+}

@@ -1,0 +1,1 @@
+Contract violated in file "contracts/invariant.yr", at line 7, in function "invariant::countdown": invariant i >= 0

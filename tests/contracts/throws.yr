@@ -1,0 +1,29 @@
+use std::io;
+
+class Empty over Exception {
+    pub self () {}
+}
+
+fn first (a: [i32])-> i32
+    throws Empty
+    requires a.len < 100us
+    ensures r => r > 0
+{
+    if a.len == 0us throw copy Empty ();
+    a [0]
+}
+
+fn main () {
+    let empty: [i32] = [];
+    for a in [copy [3, 1], empty, copy [7]] {
+        let r = {
+            first (a)
+        } catch {
+            _: &Empty => {
+                println ("empty");
+                -1
+            }
+        };
+        println (r);
+    }
+}

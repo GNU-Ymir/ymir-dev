@@ -1,0 +1,1 @@
+Error[E5013] : a contract clause cannot allocate on the GC heap, the runtime call _yrt_dup_slice does

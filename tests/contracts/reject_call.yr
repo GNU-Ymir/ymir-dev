@@ -1,0 +1,15 @@
+use std::io;
+
+fn isPositive (x: i32)-> bool {
+    x > 0
+}
+
+fn sqrt (x: i32)-> i32
+    requires isPositive (x)
+{
+    x
+}
+
+fn main () {
+    println (sqrt (4));
+}

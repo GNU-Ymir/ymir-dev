@@ -1,0 +1,19 @@
+use std::io;
+
+fn sqrtFloor (x: i32)-> i32
+    requires x >= 0
+{
+    let mut r = 0;
+    while (r + 1) * (r + 1) <= x {
+        r += 1;
+    }
+
+    r
+}
+
+fn main () {
+    for x in [16, 2, -1] {
+        flush ();
+        println (x, " -> ", sqrtFloor (x));
+    }
+}

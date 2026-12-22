@@ -1,0 +1,11 @@
+use std::io;
+
+yield upTo (n: i32)-> i32
+    requires n >= 0
+{
+    for i in 0 .. n { yield i; }
+}
+
+fn main () {
+    for i in upTo (3) { println (i); }
+}

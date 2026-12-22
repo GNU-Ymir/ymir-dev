@@ -1,0 +1,49 @@
+use std::io;
+
+fn push (ref mut a: [i32], x: i32)
+    requires a.len < 1_000_000us
+    ensures a.len == old (a.len) + 1us, a [$ - 1us] == x
+{
+    a ~= [x];
+}
+
+fn indexOf (a: [i32], x: i32)-> usize
+    requires a.len > 0us
+    ensures r => r < a.len
+{
+    for i, v in a {
+        if v == x return i;
+    }
+
+    a.len - 1us
+}
+
+fn clamp {T} (x: T, lo: T, hi: T)-> T
+    requires lo <= hi
+    ensures r => lo <= r, r => r <= hi
+{
+    if x < lo return lo;
+    if x > hi return hi;
+    x
+}
+
+def r = 1us;
+
+fn take (a: [i32], b: usize)-> usize
+    requires a.len > r + b
+    ensures _ => r < a.len, r => r + b < a.len
+{
+    a.len - b - 1us
+}
+
+fn main () {
+    let mut a: [i32] = [];
+    for i in 0 .. 4 {
+        push (ref a, i * 10);
+    }
+
+    println (a);
+    println (indexOf (a, 20), " ", indexOf (a, 7));
+    println (take (a, 1us));
+    println (clamp (15, 0, 10), " ", clamp (-3i64, 0i64, 10i64), " ", clamp ('m', 'a', 'z'));
+}

@@ -1,0 +1,1 @@
+Contract violated in file "contracts/union_delegate.yr", at line 18, in function "union_delegate::B::get": requires i < 10

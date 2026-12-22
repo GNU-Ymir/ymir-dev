@@ -1,0 +1,18 @@
+// A delegate of a function whose calls check its requires clauses calls a frame checking them
+use std::io;
+
+fn square (x: i32)-> i32
+    requires x <= 10
+{
+    x * x
+}
+
+fn apply (f: dg (i32)-> i32, x: i32)-> i32 {
+    f (x)
+}
+
+fn main (args: [[c8]]) {
+    println (apply (&square, 3));
+    flush ();
+    println (apply (&square, 10 + cast!i32 (args.len)));
+}

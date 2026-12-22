@@ -1,0 +1,1 @@
+Error[E4422] : the contract clause cannot call reject_call::isPositive, which is not nogc

@@ -1,0 +1,40 @@
+use std::io;
+
+class A {
+    pub self () {}
+
+    pub fn sub (self, a: i32, b: i32)-> i32
+        requires a >= b
+        ensures r => r >= 0
+    {
+        a - b
+    }
+}
+
+class B over A {
+    pub self () with super () {}
+
+    pub over sub (self, x: i32, y: i32)-> i32 {
+        x - y + 1
+    }
+}
+
+class C over B {
+    pub self () with super () {}
+
+    pub over sub (self, y: i32, x: i32)-> i32 {
+        y - x - 1
+    }
+}
+
+fn main () {
+    let objs: [&A] = copy [copy A (), copy B (), copy C ()];
+    for o in objs {
+        println (o.sub (5, 3));
+    }
+
+    for o in objs {
+        flush ();
+        println (o.sub (3, 3));
+    }
+}

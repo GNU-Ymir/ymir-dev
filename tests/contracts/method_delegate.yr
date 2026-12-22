@@ -1,0 +1,55 @@
+// A delegate of a method assuming its requires clauses calls a frame checking them, through the vtable for a virtual one
+use std::io;
+
+class Shape {
+    pub self () {}
+
+    pub fn area (self, k: i32)-> i32
+        requires k > 0
+    {
+        k
+    }
+
+    @final
+    pub fn side (self, k: i32)-> i32
+        requires k > 0
+    {
+        k + 1
+    }
+}
+
+class Square over Shape {
+    let _side: i32;
+
+    pub self (side: i32) with super (), _side = side {}
+
+    pub over area (self, k: i32)-> i32 {
+        self._side * self._side * k
+    }
+}
+
+record Offset {
+    let _by: i32;
+
+    pub self (by: i32) with _by = by {}
+
+    pub fn add (self, x: i32)-> i32
+        requires x >= self._by
+    {
+        x + self._by
+    }
+}
+
+fn apply (f: dg (i32)-> i32, x: i32)-> i32 {
+    f (x)
+}
+
+fn main (args: [[c8]]) {
+    let s: &Shape = copy Square (3);
+    let o = Offset (4);
+    println (apply (&s.area, 2));
+    println (apply (&s.side, 2));
+    println (apply (copy &o.add, 5));
+    flush ();
+    println (apply (&s.area, cast!i32 (args.len) * -1));
+}

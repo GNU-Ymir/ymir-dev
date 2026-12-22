@@ -1,0 +1,15 @@
+// An instance of a template assumes its requires clauses, which a call violating them checks
+use std::io;
+
+fn at {T} (a: [T], i: usize)-> T
+    requires i < a.len
+{
+    a [i]
+}
+
+fn main (args: [[c8]]) {
+    let a = copy [1, 2, 3];
+    println (at (a, 1us));
+    flush ();
+    println (at (a, args.len + 2us));
+}

@@ -1,0 +1,31 @@
+use std::io;
+
+fn countdown (n: i32)-> i32
+    requires n >= 0
+{
+    let mut i = n, mut steps = 0;
+    while i > 0 invariant i >= 0 {
+        i -= 2;
+        steps += 1;
+    }
+
+    steps
+}
+
+fn odd (a: [i32])-> i32 {
+    let mut s = 0, mut k = 0us;
+    for x in a invariant k <= a.len {
+        if x % 2 == 0 continue;
+        s += x;
+        k += 1us;
+    }
+
+    s
+}
+
+fn main () {
+    println (odd (copy [1, 2, 3, 4, 5]));
+    println (countdown (4));
+    flush ();
+    println (countdown (3));
+}

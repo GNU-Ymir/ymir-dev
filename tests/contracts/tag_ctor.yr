@@ -1,0 +1,17 @@
+use std::io;
+
+tag bounded (lo: i32, hi: i32) {
+    pub self ()
+        requires lo <= hi
+    {}
+}
+
+#[bounded (0, 10)]
+fn a ()-> i32 { 1 }
+
+#[bounded (10, 0)]
+fn b ()-> i32 { 2 }
+
+fn main () {
+    println (a () + b ());
+}

@@ -1,0 +1,1 @@
+Contract violated in file "contracts/order.yr", at line 4, in function "order::mid": requires lo >= 0

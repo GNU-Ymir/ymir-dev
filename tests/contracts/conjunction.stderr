@@ -1,0 +1,1 @@
+Contract violated in file "contracts/conjunction.yr", at line 4, in function "conjunction::divide": requires by != 0 && x / by < max

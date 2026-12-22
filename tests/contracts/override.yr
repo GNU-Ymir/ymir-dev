@@ -1,0 +1,27 @@
+use std::io;
+
+@abstract
+class Shape {
+    pub self () {}
+
+    pub fn area (self, scale: i32)-> i32
+        requires scale > 0
+        ensures r => r >= 0;
+}
+
+class Square over Shape {
+    let _side: i32;
+
+    pub self (side: i32) with super (), _side = side {}
+
+    pub over area (self, k: i32)-> i32 {
+        self._side * self._side * k
+    }
+}
+
+fn main (args: [[c8]]) {
+    let s: &Shape = copy Square (3);
+    println (s.area (2));
+    flush ();
+    println (s.area (cast!i32 (args.len) * -1));
+}

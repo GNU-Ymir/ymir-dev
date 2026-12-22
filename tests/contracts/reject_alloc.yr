@@ -1,0 +1,13 @@
+use std::io;
+
+fn sum (a: [i32])-> i32
+    requires (copy a).len == a.len
+{
+    let mut s = 0;
+    for x in a { s += x; }
+    s
+}
+
+fn main () {
+    println (sum (copy [1, 2]));
+}

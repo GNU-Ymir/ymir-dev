@@ -1,0 +1,1 @@
+Contract violated in file "contracts/override.yr", at line 8, in function "override::Shape::area": requires scale > 0

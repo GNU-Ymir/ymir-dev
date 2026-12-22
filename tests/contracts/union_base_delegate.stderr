@@ -1,0 +1,1 @@
+Contract violated in file "contracts/union_base_delegate.yr", at line 11, in function "union_base_delegate::Pet::grow": requires by > self.age

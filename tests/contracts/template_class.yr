@@ -1,0 +1,36 @@
+use std::io;
+
+class Bounded {T} {
+    let mut _items: [T] = [];
+    let _cap: usize;
+
+    pub self (cap: usize)
+        with _cap = cap
+        requires cap > 0us
+        ensures self._items.len == 0us
+    {}
+
+    pub fn push (mut self, x: T)
+        requires self._items.len < self._cap
+        ensures self._items.len == old (self._items.len) + 1us
+    {
+        self._items ~= [x];
+    }
+
+    pub fn len (self)-> usize {
+        self._items.len
+    }
+}
+
+fn main () {
+    let dmut s = copy Bounded!{[c8]} (2us);
+    s:.push ("a");
+    s:.push ("b");
+    println (s.len ());
+
+    let dmut n = copy Bounded!{f64} (1us);
+    n:.push (1.5);
+    println (n.len ());
+    flush ();
+    n:.push (2.5);
+}

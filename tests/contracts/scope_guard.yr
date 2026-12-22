@@ -1,0 +1,20 @@
+use std::io;
+
+fn count (ref mut n: i32, by: i32)-> i32
+    ensures r => r + 1 == n, n == old (n) + by + 1
+{
+    {
+        if by == 0 return n;
+        n += by;
+        n
+    } exit {
+        n += 1;
+    }
+}
+
+fn main () {
+    let mut n = 0;
+    println (count (ref n, 2), " ", n);
+    println (count (ref n, 0), " ", n);
+    println (count (ref n, 3), " ", n);
+}

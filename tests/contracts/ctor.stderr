@@ -1,0 +1,1 @@
+Contract violated in file "contracts/ctor.yr", at line 13, in function "ctor::Account::withdraw": requires amount <= self.balance

@@ -1,0 +1,15 @@
+use std::io;
+
+fn doubleFirst (dmut a: [i32])
+    requires a.len > 0us
+    ensures a [0] == old (a [0]) * 2, a.len == old (a.len)
+{
+    a [0] = a [0] * 2;
+}
+
+fn main () {
+    let dmut a = copy [3, 4];
+    doubleFirst (alias a);
+    doubleFirst (alias a);
+    println (a);
+}

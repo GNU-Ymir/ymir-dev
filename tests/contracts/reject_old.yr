@@ -1,0 +1,10 @@
+fn grow (ref mut x: i32)
+    requires old (x) >= 0
+{
+    x += 1;
+}
+
+fn main () {
+    let mut x = 0;
+    grow (ref x);
+}

@@ -1,0 +1,14 @@
+use std::io;
+
+fn mid (lo: i32, hi: i32)-> i32
+    requires lo >= 0, lo <= hi, hi < 100
+{
+    lo + (hi - lo) / 2
+}
+
+fn main (args: [[c8]]) {
+    println (mid (0, 10));
+    flush ();
+    let n = cast!i32 (args.len);
+    println (mid (-5 * n, -10 * n));
+}

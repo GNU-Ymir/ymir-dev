@@ -1,0 +1,1 @@
+error: an override checks the contract of the method it overrides, it writes no requires clause

@@ -1,0 +1,1 @@
+Contract violated in file "contracts/old.yr", at line 4, in function "old::pushIfMissing": ensures a.len == old(a.len) + 1us

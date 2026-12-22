@@ -1,0 +1,21 @@
+use std::io;
+
+fn pushIfMissing (ref mut a: [i32], x: i32)
+    ensures a.len == old (a.len) + 1us
+{
+    for v in a {
+        if v == x return;
+    }
+
+    a ~= [x];
+}
+
+fn main () {
+    let mut a: [i32] = [];
+    pushIfMissing (ref a, 1);
+    pushIfMissing (ref a, 2);
+    println (a);
+    flush ();
+    pushIfMissing (ref a, 1);
+    println (a);
+}

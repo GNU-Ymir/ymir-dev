@@ -1,0 +1,14 @@
+in bounded;
+
+pub fn lastIndex (a: [i32])-> usize
+    requires a.len > 0us
+    ensures r => r < a.len
+{
+    a.len - 1us
+}
+
+pub fn at (a: [i32], i: usize)-> i32
+    requires i < a.len
+{
+    a [i]
+}

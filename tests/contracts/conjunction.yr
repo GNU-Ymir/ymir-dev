@@ -1,0 +1,14 @@
+use std::io;
+
+fn divide (x: i32, by: i32, max: i32)-> i32
+    requires by != 0 && x / by < max
+{
+    x / by
+}
+
+fn main (args: [[c8]]) {
+    let n = cast!i32 (args.len);
+    println (divide (10, n, 11));
+    flush ();
+    println (divide (10, n, n * 10));
+}

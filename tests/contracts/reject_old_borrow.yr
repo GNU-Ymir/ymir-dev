@@ -1,0 +1,11 @@
+fn double (dmut a: [i32])
+    requires a.len > 0us
+    ensures old (a)[0] * 2 == a[0]
+{
+    a[0] *= 2;
+}
+
+fn main () {
+    let dmut a = copy [1, 2, 3];
+    double (alias a);
+}

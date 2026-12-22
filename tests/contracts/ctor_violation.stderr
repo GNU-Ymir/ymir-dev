@@ -1,0 +1,1 @@
+Contract violated in file "contracts/ctor_violation.yr", at line 9, in function "ctor_violation::Account::self": requires initial >= 0

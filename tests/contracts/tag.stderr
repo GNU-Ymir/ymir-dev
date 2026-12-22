@@ -1,0 +1,1 @@
+Contract violated in file "contracts/tag.yr", at line 5, in function "tag::square": requires x <= 10

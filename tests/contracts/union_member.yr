@@ -1,0 +1,35 @@
+// The call of a method on a union checks the contract of the member it holds
+use std::io;
+
+record A {
+    pub self () {}
+
+    pub fn get (self, i: i32)-> i32
+        requires i > 0
+    {
+        i
+    }
+}
+
+record B {
+    pub self () {}
+
+    pub fn get (self, i: i32)-> i32
+        requires i < 10
+    {
+        i * 2
+    }
+}
+
+union Either
+| A
+| B;
+
+fn main (args: [[c8]]) {
+    let n = cast!i32 (args.len);
+    let a: Either = A ();
+    let b: Either = B ();
+    println (a.get (11 + n), " ", b.get (-1 * n));
+    flush ();
+    println (b.get (11 + n));
+}

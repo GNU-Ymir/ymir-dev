@@ -1,0 +1,1 @@
+Contract violated in file "contracts/method_delegate.yr", at line 8, in function "method_delegate::Shape::area": requires k > 0

@@ -1,0 +1,1 @@
+Contract violated in file "contracts/uncaught.yr", at line 9, in function "uncaught::half": requires x % 2 == 0

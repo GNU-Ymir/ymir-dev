@@ -1,0 +1,25 @@
+use std::io;
+
+tag bounded (lo: i32, hi: i32) {
+    pub fn apply {F: fn (i32)-> i32} (x: i32)-> i32
+        requires lo <= x, x <= hi
+    {
+        F (x)
+    }
+
+    pub self ()
+        requires lo <= hi
+    {
+        println ("bounded ", lo, " .. ", hi);
+    }
+}
+
+#[bounded (0, 10)]
+fn square (x: i32)-> i32 { x * x }
+
+fn main (args: [[c8]]) {
+    println (square (3));
+    println (square (10));
+    flush ();
+    println (square (10 + cast!i32 (args.len)));
+}

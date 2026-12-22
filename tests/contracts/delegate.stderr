@@ -1,0 +1,1 @@
+Contract violated in file "contracts/delegate.yr", at line 5, in function "delegate::square": requires x <= 10

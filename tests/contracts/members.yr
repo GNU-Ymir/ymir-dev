@@ -1,0 +1,78 @@
+use std::io;
+
+@abstract
+class Shape {
+    pub self () {}
+
+    pub fn area (self, scale: i32)-> i32
+        requires scale > 0
+        ensures r => r >= 0;
+}
+
+class Square over Shape {
+    let _side: i32;
+
+    pub self (side: i32)
+        with super (), _side = side
+        requires side >= 0
+    {}
+
+    pub over area (self, k: i32)-> i32 {
+        self._side * self._side * k
+    }
+}
+
+class Cube over Square {
+    pub self (side: i32) with super (side) {}
+
+    pub over area (self, n: i32)-> i32 {
+        6 * n
+    }
+}
+
+record Range {
+    pub let lo: i32;
+    pub let hi: i32;
+
+    pub self (lo: i32, hi: i32)
+        with lo = lo, hi = hi
+        requires lo <= hi
+        ensures self.hi - self.lo == hi - lo
+    {}
+
+    pub fn len (self)-> i32
+        ensures r => r >= 0
+    {
+        self.hi - self.lo
+    }
+}
+
+class Stack {T} {
+    let mut _items: [T] = [];
+
+    pub self () {}
+
+    pub fn push (mut self, x: T)
+        ensures self._items.len == old (self._items.len) + 1us
+    {
+        self._items ~= [x];
+    }
+
+    pub fn len (self)-> usize {
+        self._items.len
+    }
+}
+
+fn main () {
+    let shapes: [&Shape] = copy [copy Square (3), copy Cube (2)];
+    for s in shapes {
+        println (s.area (2));
+    }
+
+    println (Range (2, 7).len ());
+
+    let dmut st = copy Stack!{[c8]} ();
+    st:.push ("a");
+    st:.push ("b");
+    println (st.len ());
+}
