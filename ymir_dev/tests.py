@@ -9,7 +9,8 @@ A case is tests/<suite>/<name>.yr, next to files of the same basename:
     <name>.flags   extra compiler flags, on one line
     <name>.env     more environments to run it in, one per line of VAR=value assignments
     <name>.lib     packages to build first and compile the case with, one per line: a directory of the
-                   suite holding a __lib__.yr, `ylib` or `a` for a library of YIL or an archive, and flags
+                   suite holding a __lib__.yr, `ylib` or `a` for a library of YIL or an archive, and flags,
+                   a --target among them replacing the one of --wasm
     <name>.cerr    lines the compilation must print, in that order: the case must fail to compile, and
                    is not run
 
@@ -115,7 +116,7 @@ def build_libraries(case: Path, mode: str, target: list, work: Path) -> tuple:
         package, kind, *flags = words
         source = case.parent / package
         out = work / f"lib{source.name}.{case.stem}.{mode}.{kind}"
-        common = [*target, *MODES[mode], *flags, "__lib__.yr"]
+        common = [*([] if "--target" in flags else target), *MODES[mode], *flags, "__lib__.yr"]
         steps = [compiler_command([*common, "-fylib", out])] if kind == "ylib" else \
             [compiler_command([*common, "-c", "-o", out.with_suffix(".o")]), ["ar", "rcs", out, out.with_suffix(".o")]]
         for step in steps:
