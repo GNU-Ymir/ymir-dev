@@ -12,6 +12,7 @@ uv run tests                  # compile and run tests/, checking their expected 
 uv run bench                  # time bench/ with ymirc, brokkr, C++, Rust and Python, into an HTML report
 uv run install-emacs          # link editors/emacs/yr-mode.el into ~/.elisp (--dir to choose)
                               # and the emacs/ of ymir-lsp into Doom Emacs, as its module :lang ymir (--no-doom)
+uv run install-vscode         # package the vscode/ of ymir-lsp and install it (--code codium for another VS Code)
 ```
 
 `preview` builds whatever bootstrap has checked out, branch and uncommitted changes included, in

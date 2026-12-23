@@ -13,6 +13,7 @@ exec = "ymir_dev.exec_:main"
 ymirc = "ymir_dev.exec_:main"
 bench = "ymir_dev.bench:main"
 install-emacs = "ymir_dev.emacs:main"
+install-vscode = "ymir_dev.vscode:main"
 
 [build-system]
 requires = ["uv_build>=0.8,<0.12"]

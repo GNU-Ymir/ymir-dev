@@ -7,7 +7,7 @@ import re
 import shutil
 from pathlib import Path
 
-from .common import CONFIG, REPOS, ROOT, die, load_config, run, say
+from .common import ROOT, die, lsp_repo, run, say
 
 MODE = ROOT / "editors" / "emacs" / "yr-mode.el"
 
@@ -46,12 +46,6 @@ def doom_dir() -> Path | None:
     home = Path.home()
     dirs = [Path(d) for d in [os.environ.get("DOOMDIR")] if d] + [home / ".config" / "doom", home / ".doom.d"]
     return next((d for d in dirs if (d / "init.el").exists()), None)
-
-
-def lsp_package() -> Path:
-    """The Emacs package of the ymir-lsp checkout."""
-    repos = load_config().get("repos", {}) if CONFIG.exists() else {}
-    return Path(repos.get("ymir-lsp", REPOS / "ymir-lsp")) / "emacs"
 
 
 def enabled(init: str) -> str:
@@ -112,7 +106,7 @@ def main() -> None:
           f"  (require 'yr-mode)\n"
           f"then M-x load-file RET {directory / MODE.name} RET to reload it in a running Emacs.")
 
-    package = lsp_package()
+    package = lsp_repo() / "emacs"
     if args.no_doom:
         return
     if not (package / "ymir-lsp.el").exists():

@@ -60,6 +60,12 @@ def load_config() -> dict:
     return json.loads(CONFIG.read_text())
 
 
+def lsp_repo() -> Path:
+    """The ymir-lsp checkout, the one given to start or repos/ymir-lsp."""
+    repos = load_config().get("repos", {}) if CONFIG.exists() else {}
+    return Path(repos.get("ymir-lsp", REPOS / "ymir-lsp"))
+
+
 def save_config(config: dict) -> None:
     CONFIG.write_text(json.dumps(config, indent=2) + "\n")
 
