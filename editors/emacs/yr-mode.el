@@ -1592,7 +1592,6 @@ This is written mainly to be importd as `end-of-defun-function' for Yr."
 (defvar yr-mode-map
   (let ((map (make-sparse-keymap)))
     (define-key map (kbd "C-c C-f") 'yr-format-buffer)
-    (define-key map (kbd "M-T") 'yr-toggle-test-file)
     (define-key map (kbd "C-S-f") 'yr-search-project)
     (define-key map (kbd "C-M-o") 'yr-optimize-imports)
     (define-key map (kbd "C-S-<mouse-1>") 'yr-find-symbol-definition)
