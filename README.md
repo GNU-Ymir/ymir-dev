@@ -4,7 +4,7 @@ Builds a preview brokkr and midgard from the dev bootstrap, and compiles with th
 
 ```sh
 uv run start      # clone bootstrap (ymirc, brokkr and midgard), ymir-lsp, gyllir and heimdall into repos/,
-                  # install the gyllir that bootstrap's YMIR_VERSION pins into toolchain/
+                  # install the gyllir that bootstrap's gyllir.toml pins into toolchain/
 uv run preview    # build brokkr and midgard from the dev bootstrap into target/
 uv run exec main.yr -o main   # target/bin/brokkr <args>, on the std and the midgard of target/
 ymirc main.yr -o main         # the same, from any directory

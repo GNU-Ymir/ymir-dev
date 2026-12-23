@@ -1,7 +1,7 @@
 """uv run start: fetches the dev repos, and installs the gyllir that builds bootstrap.
 
-bootstrap holds ymirc, brokkr and midgard. The gyllir is the one its YMIR_VERSION pins
-(GYLLIR_VERSION), extracted from its release .deb into toolchain/ - no root, the system install is
+bootstrap holds ymirc, brokkr and midgard. The gyllir is the one the [gyllir] table of its
+gyllir.toml names, extracted from its release .deb into toolchain/ - no root, the system install is
 left alone. The brokkr each preview starts from is installed by that gyllir.
 """
 
@@ -11,8 +11,8 @@ import shutil
 import urllib.request
 from pathlib import Path
 
-from .common import (CONFIG, REPOS, ROOT, TOOLCHAIN, die, load_config, read_shell_vars, require, run,
-                     save_config, say)
+from .common import (CONFIG, REPOS, ROOT, TOOLCHAIN, die, load_config, require, run,
+                     save_config, say, toml_version)
 
 REMOTES = {
     "bootstrap": "https://github.com/GNU-Ymir/bootstrap.git",
@@ -56,8 +56,8 @@ def fetch_repos(args, config: dict) -> dict:
 
 
 def pinned_toolchain(bootstrap: Path) -> dict:
-    """The toolchain the checked-out bootstrap's YMIR_VERSION pins, as ymir-dev.json records it."""
-    return {"gyllir": read_shell_vars(bootstrap / "YMIR_VERSION")["GYLLIR_VERSION"]}
+    """The toolchain the checked-out bootstrap's gyllir.toml pins, as ymir-dev.json records it."""
+    return {"gyllir": toml_version(bootstrap / "gyllir.toml", "gyllir")}
 
 
 def gyllir() -> Path:

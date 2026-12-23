@@ -70,11 +70,6 @@ def save_config(config: dict) -> None:
     CONFIG.write_text(json.dumps(config, indent=2) + "\n")
 
 
-def read_shell_vars(path: Path) -> dict:
-    """The KEY=VALUE lines of a YMIR_VERSION file."""
-    return dict(re.findall(r"^([A-Z_]+)=(\S+)", path.read_text(), re.M))
-
-
 def toml_version(path: Path, section: str | None = None) -> str:
     """The `version` of a gyllir.toml, top-level or of the given [section]."""
     current = None
