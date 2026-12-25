@@ -1,0 +1,16 @@
+in overloads;
+
+pub def yes {T} = cte (true);
+
+pub fn if yes!{T} chosen {T of i32} (_: T)-> i32 { 1 }
+pub fn chosen {T of i32} (_: T)-> i32 { 2 }
+
+fn if yes!{T} exported {T of i32} (_: T)-> i32 { 1 }
+pub fn exported {T of i32} (_: T)-> i32 { 2 }
+
+pub fn local()-> i32 { exported(3) }
+
+fn free {T of i32} (_: T)-> i32 { 1 }
+pub fn free {T} (_: T)-> i32 { 2 }
+
+pub fn freeLocal()-> i32 { free(3) }

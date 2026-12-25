@@ -1,0 +1,36 @@
+// The overload a call chooses runs, among the ones whose declarations fix the same template parameters
+use overloads;
+use std::io;
+
+record P {
+    pub let a: i32;
+    pub self (a: i32) with a = a {}
+}
+
+fn if yes!{T} f {T of i32} (_: T) { println("first"); }
+fn f {T of i32} (_: T) { println("second"); }
+
+fn g {T of i32} (_: T) { println("second"); }
+fn if yes!{T} g {T of i32} (_: T) { println("first"); }
+
+fn if yes!{T} r {T of i32} (_: T)-> [c8] { "first" }
+fn r {T of i32} (_: T)-> i32 { 2 }
+
+fn if yes!{T} p {T of P} (_: T) { println("first"); }
+fn p {T of P} (_: T) { println("second"); }
+
+fn if yes!{T} s {T of [i32]} (_: T) { println("first"); }
+fn s {T of [i32]} (_: T) { println("second"); }
+
+fn if yes!{T} t {T of i32, U of i64} (_: T, _: U) { println("first"); }
+fn t {T of i32, U of i64} (_: T, _: U) { println("second"); }
+
+fn main() {
+    f(3);
+    g(3);
+    println(r(3));
+    p(P(3));
+    s(copy [1, 2]);
+    t(3, 4i64);
+    println(chosen(3), " ", exported(3), " ", local(), " ", free(3), " ", freeLocal());
+}
