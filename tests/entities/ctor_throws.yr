@@ -1,0 +1,240 @@
+use std::io;
+
+entity Res {
+    pub let mut _name: [c8];
+
+    pub self ()
+        with _name = "none"
+    {}
+
+    pub self (name: [c8], fails: bool)
+        with _name = name
+        throws AssertError
+    {
+        assert(!fails, "refused");
+        println(name, " taken");
+    }
+
+    __dtor(mut self) {
+        println(self._name, " given back");
+    }
+}
+
+entity Pair {
+    let _a: Res;
+    let _b: Res;
+
+    pub self (fieldFails: bool, bodyFails: bool)
+        with _a = Res("a", false)
+        , _b = Res("b", fieldFails)
+        throws AssertError
+    {
+        assert(!bodyFails, "refused");
+    }
+
+    __dtor(mut self) {
+        println("pair");
+    }
+}
+
+fn build(fieldFails: bool, bodyFails: bool) {
+    {
+        println("-- field fails: ", fieldFails, ", body fails: ", bodyFails);
+        let _p_ = Pair(fieldFails, bodyFails);
+    } catch {
+        _: &AssertError => println("caught");
+    }
+}
+
+/**
+ * A constructor returning early, and one redirecting to another
+ */
+entity Early {
+    let _a: Res;
+
+    pub self (early: bool, fails: bool)
+        with _a = Res("early", false)
+        throws AssertError
+    {
+        if early {
+            println("returns");
+            return;
+        }
+
+        assert(!fails, "refused");
+        println("ends");
+    }
+
+    pub self redirected (inner: bool, outer: bool)
+        with self(false, inner)
+        throws AssertError
+    {
+        assert(!outer, "refused");
+    }
+
+    __dtor(mut self) {
+        println("early dtor");
+    }
+}
+
+/**
+ * The body moves a field out, or assigns it, before it throws
+ */
+entity Mover {
+    let mut _a: Res;
+    let mut _b: Res;
+
+    pub self (moves: bool, assigns: bool)
+        with _a = Res("a", false)
+        , _b = Res("b", false)
+        throws AssertError
+    {
+        if moves {
+            let out = move self._a;
+            println("moved ", out._name);
+        }
+
+        if assigns {
+            self._b = Res("c", false);
+            println("assigned");
+        }
+
+        assert(false, "refused");
+    }
+
+    __dtor(mut self) {
+        println("mover");
+    }
+}
+
+entity Inner {
+    let _r: Res;
+
+    pub self (fails: bool)
+        with _r = Res("inner", false)
+        throws AssertError
+    {
+        assert(!fails, "refused");
+    }
+
+    __dtor(mut self) {
+        println("inner dtor");
+    }
+}
+
+entity Middle {
+    let _before: Res;
+    let _i: Inner;
+    let _after: Res;
+
+    pub self (fails: bool)
+        with _before = Res("middle before", false)
+        , _i = Inner(fails)
+        , _after = Res("middle after", false)
+        throws AssertError
+    {}
+
+    __dtor(mut self) {
+        println("middle dtor");
+    }
+}
+
+entity Outer {
+    let _before: Res;
+    let _m: Middle;
+
+    pub self (fails: bool, bodyFails: bool)
+        with _before = Res("outer before", false)
+        , _m = Middle(fails)
+        throws AssertError
+    {
+        assert(!bodyFails, "refused");
+    }
+
+    __dtor(mut self) {
+        println("outer dtor");
+    }
+}
+
+/**
+ * A parameter moved into a field, and one that is not
+ */
+entity Taker {
+    let _r: Res;
+
+    pub self (mut r: Res, _s_: Res)
+        with _r = move r
+        throws AssertError
+    {
+        assert(false, "refused");
+    }
+
+    __dtor(mut self) {
+        println("taker");
+    }
+}
+
+/**
+ * The entities have no destructor of their own
+ */
+entity NoDtor {
+    let _r: Res;
+
+    pub self ()
+        with _r = Res("no dtor", false)
+        throws AssertError
+    {
+        assert(false, "refused");
+    }
+}
+
+fn main() {
+    build(false, false);
+    build(true, false);
+    build(false, true);
+
+    {
+        println("-- early return");
+        let _a_ = Early(true, false);
+    } catch { _ => println("caught"); }
+    {
+        println("-- redirected, built");
+        let _a_ = Early::redirected(false, false);
+    } catch { _ => println("caught"); }
+    {
+        println("-- redirected, inner fails");
+        let _a_ = Early::redirected(true, false);
+    } catch { _ => println("caught"); }
+    {
+        println("-- redirected, outer fails");
+        let _a_ = Early::redirected(false, true);
+    } catch { _ => println("caught"); }
+    {
+        println("-- moved");
+        let _a_ = Mover(true, false);
+    } catch { _ => println("caught"); }
+    {
+        println("-- assigned");
+        let _a_ = Mover(false, true);
+    } catch { _ => println("caught"); }
+    {
+        println("-- moved and assigned");
+        let _a_ = Mover(true, true);
+    } catch { _ => println("caught"); }
+    {
+        println("-- innermost fails");
+        let _a_ = Outer(true, false);
+    } catch { _ => println("caught"); }
+    {
+        println("-- outermost fails");
+        let _a_ = Outer(false, true);
+    } catch { _ => println("caught"); }
+    {
+        println("-- parameters");
+        let _a_ = Taker(Res("r", false), Res("s", false));
+    } catch { _ => println("caught"); }
+    {
+        println("-- no destructor");
+        let _a_ = NoDtor();
+    } catch { _ => println("caught"); }
+}

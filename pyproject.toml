@@ -12,6 +12,7 @@ tests = "ymir_dev.tests:main"
 exec = "ymir_dev.exec_:main"
 ymirc = "ymir_dev.exec_:main"
 bench = "ymir_dev.bench:main"
+https-proxy = "ymir_dev.https_proxy:main"
 install-emacs = "ymir_dev.emacs:main"
 install-vscode = "ymir_dev.vscode:main"
 

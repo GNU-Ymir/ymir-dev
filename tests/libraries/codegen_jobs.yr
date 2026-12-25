@@ -1,0 +1,23 @@
+// A library split between threads throws to a program that is split as well, each catching the exceptions of its own calls
+use thrower;
+
+use std::io;
+
+/**
+ * @returns: `i`, or the opposite of the code of the exception the library throws
+ */
+fn caught(i: i32)-> i32 {
+    {
+        check(i)
+    } exit {
+        println("program exit ", i);
+    } catch {
+        o: &Oops => { -o.code }
+    }
+}
+
+fn main() {
+    for i in 1 .. 5 {
+        println(checked(i), " ", caught(i));
+    }
+}

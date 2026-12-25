@@ -1,0 +1,40 @@
+use core::exception::panicking;
+use std::io;
+
+entity Res {
+    let _name: [c8];
+
+    pub self (name: [c8])
+        with _name = name
+    {
+        println(name, " taken");
+    }
+
+    __dtor(mut self) {
+        println(self._name, " given back");
+    }
+}
+
+entity Holder {
+    let _a: Res;
+    let _b: Res;
+
+    pub self (panics: bool)
+        with _a = Res("a")
+        , _b = Res("b")
+    {
+        if panics { panic; }
+    }
+
+    __dtor(mut self) {
+        println("holder");
+    }
+}
+
+fn main() {
+    for panics in [false, true] {
+        println("-- panics: ", panics);
+        let r = catchPanic(copy || => { let _h_ = Holder(panics); });
+        println(r.hasError);
+    }
+}

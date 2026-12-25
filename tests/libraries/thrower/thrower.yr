@@ -1,0 +1,39 @@
+in thrower;
+
+use std::io;
+
+/**
+ * The exception thrown to the program using the library.
+ */
+pub class Oops over Exception {
+
+    pub let code: i32;
+
+    pub self (code: i32)
+        with code = code
+    {}
+}
+
+/**
+ * @throws:
+ *    - Oops: if `i` is odd
+ */
+pub fn check(i: i32)-> i32
+    throws Oops
+{
+    if i % 2 != 0 { throw copy Oops(i); }
+    i
+}
+
+/**
+ * @returns: `i`, or -1 when the exception of `check` is caught in the library
+ */
+pub fn checked(i: i32)-> i32 {
+    {
+        check(i)
+    } exit {
+        println("library exit ", i);
+    } catch {
+        _: &Oops => { -1 }
+    }
+}

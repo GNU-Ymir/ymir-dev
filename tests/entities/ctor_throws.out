@@ -1,0 +1,94 @@
+-- field fails: false, body fails: false
+a taken
+b taken
+pair
+a given back
+b given back
+-- field fails: true, body fails: false
+a taken
+a given back
+caught
+-- field fails: false, body fails: true
+a taken
+b taken
+a given back
+b given back
+caught
+-- early return
+early taken
+returns
+early dtor
+early given back
+-- redirected, built
+early taken
+ends
+early dtor
+early given back
+-- redirected, inner fails
+early taken
+early given back
+caught
+-- redirected, outer fails
+early taken
+ends
+early given back
+caught
+-- moved
+a taken
+b taken
+moved a
+a given back
+none given back
+b given back
+caught
+-- assigned
+a taken
+b taken
+b given back
+c taken
+assigned
+a given back
+c given back
+caught
+-- moved and assigned
+a taken
+b taken
+moved a
+a given back
+b given back
+c taken
+assigned
+none given back
+c given back
+caught
+-- innermost fails
+outer before taken
+middle before taken
+inner taken
+inner given back
+middle before given back
+outer before given back
+caught
+-- outermost fails
+outer before taken
+middle before taken
+inner taken
+middle after taken
+outer before given back
+middle dtor
+middle before given back
+inner dtor
+inner given back
+middle after given back
+caught
+-- parameters
+r taken
+s taken
+r given back
+s given back
+none given back
+caught
+-- no destructor
+no dtor taken
+no dtor given back
+caught

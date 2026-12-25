@@ -1,0 +1,13 @@
+use std::io;
+use std::fs;
+
+fn compute (a: i32)-> i32 {
+    let unused = a * 2;
+    a + 1
+}
+
+// a warning is printed and the program is compiled, with and without -g
+fn main () {
+    let b = 3;
+    println (compute (4));
+}
